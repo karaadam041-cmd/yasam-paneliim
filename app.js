@@ -1,0 +1,1531 @@
+const bugunTarih = new Date().toLocaleDateString("tr-TR");
+if (localStorage.getItem("sonSuTarihi") !== bugunTarih) {
+  localStorage.setItem("gunlukSu", "0");
+  localStorage.setItem("sonSuTarihi", bugunTarih);
+}
+// 1. VERİLERİN
+const sporProgrami = [
+  { gun: "Pazartesi", baslik: "Göğüs & Arka Kol", hareketler: ["elmas şınav 3xtükeniş", "dirsek üzerinde 3x12", "sandalye dips"] },
+  { gun: "Salı", baslik: "Sırt & Ön Kol", hareketler: ["Lat Pulldown ağır kilo 3x6", "geniş tutuş pull up 3xtükeniş", "L-sit"] },
+  { gun: "Çarşamba", baslik: "Aktif Dinlenme", hareketler: ["45 dk tempolu yürüyüş", "15 dk esneme"] },
+  { gun: "Perşembe", baslik: "Bacak & Karın", hareketler: ["pistol Squat 4x10", "Leg Press 3x12", "Plank 3x45 sn"] },
+  { gun: "Cuma", baslik: "Omuz & Kardiyo", hareketler: ["pike push up 4x10", "Lateral Raise 3x15", "ön omuz ve arka omuz 3x15"] },
+  { gun: "Cumartesi", baslik: "Tam Vücut / Esneme", hareketler: ["Hafif tempo koşu 30-45 dk", "Core hareketleri"] },
+  { gun: "Pazar", baslik: "Dinlenme Günü", hareketler: ["Vücudu dinlendir, bol su iç"] }
+];
+
+const diyetProgrami = [
+  { ogun: "Öğle Yemeği", saat: "13:00", icerik: ["150g ızgara tavuk göğsü", "4 yemek kaşığı bulgur pilavı", "Bol yeşillikli salata"] },
+  { ogun: "Ara Öğün", saat: "16:30", icerik: ["10 çiğ badem", "1 küçük muz veya elma", "Şekersiz Türk kahvesi"] },
+  { ogun: "Akşam Yemeği", saat: "belirli değil", icerik: ["yurtta ne çıkarsa o (esneklik sağlanabilir)"] }
+];
+
+const varsayilanTarifler = [
+  {
+    isim: "muzlu kakaolu yulaf",
+    sure: "10 dk",
+    malzemeler: ["1 muz", "kakao", "60 gr yulaf", "Tarçın"],
+    yapilis: "yulafı süt ile ıslat biraz çekince diğer malzemeleri ekle."
+  },
+  {
+    isim: "ton balığı dürüm",
+    sure: "10 dk",
+    malzemeler: ["1 kutu ton balığı", "1 büyük lavaş", "2 yemek kaşığı yoğurt", "turşu", "marul ve baharat"],
+    yapilis: "lavaşa ilk olarak ton balığı üzerine marul sonra yoğurt turşu ve baharat.",
+    protein: "30 35 gr protein."
+  },
+  {
+    isim: "lor + muz kusma garanti",
+    sure: "5 dk",
+    malzemeler: ["lor", "muz", "protein süt veya normal süt", "kakao"],
+    yapilis: "loru tabağa al sonra muzu dilimleyip diz üzerine süt + biraz kakao."
+  }
+];
+
+// 2. SEKME GEÇİŞLERİ
+const sekmeler = document.querySelectorAll(".sekme-btn");
+const paneller = document.querySelectorAll(".panel");
+
+sekmeler.forEach((buton) => {
+  buton.addEventListener("click", () => {
+    sekmeler.forEach((b) => b.classList.remove("aktif"));
+    paneller.forEach((p) => p.classList.remove("aktif"));
+
+    buton.classList.add("aktif");
+    document.getElementById(buton.dataset.hedef).classList.add("aktif");
+  
+  if (buton.dataset.hedef === "gelisim") {
+    gelisimiCiz();
+  }
+
+  });
+});
+
+// 3. SPOR VE İLERLEME ÇUBUĞU
+function buHaftaninPazartesisi() {
+  const bugun = new Date();
+  const gun = bugun.getDay(); // Pazar=0, Pazartesi=1 ... Cumartesi=6
+  const fark = gun === 0 ? -6 : 1 - gun;
+  const pazartesi = new Date(bugun);
+  pazartesi.setDate(bugun.getDate() + fark);
+  return pazartesi.getFullYear() + "-" + (pazartesi.getMonth() + 1) + "-" + pazartesi.getDate();
+}
+
+const buHafta = buHaftaninPazartesisi();
+const kayitliHafta = localStorage.getItem("aktifHafta");
+
+if (kayitliHafta && kayitliHafta !== buHafta) {
+  const eskiTamamlanan = JSON.parse(localStorage.getItem("tamamlananSporlar")) || [];
+  const eskiAgirlik = JSON.parse(localStorage.getItem("agirlikKayitlari")) || {};
+  const arsiv = JSON.parse(localStorage.getItem("haftaArsivi")) || [];
+
+  arsiv.push({
+    hafta: kayitliHafta,
+    tamamlanan: eskiTamamlanan.length + "/7 (" + (eskiTamamlanan.join(", ") || "yok") + ")",
+    agirliklar: eskiAgirlik
+  });
+
+  localStorage.setItem("haftaArsivi", JSON.stringify(arsiv.slice(-12)));
+  localStorage.setItem("tamamlananSporlar", JSON.stringify([]));
+}
+
+localStorage.setItem("aktifHafta", buHafta);
+let tamamlananlar = JSON.parse(localStorage.getItem("tamamlananSporlar")) || [];
+
+function ilerlemeGuncelle() {
+  const toplam = sporProgrami.length;
+  const biten = tamamlananlar.length;
+  const yuzde = Math.round((biten / toplam) * 100);
+
+  document.getElementById("spor-ozet").textContent = biten + " / " + toplam + " gün";
+  document.getElementById("spor-cubuk").style.width = yuzde + "%";
+}
+      let agirlikKayitlari = JSON.parse(localStorage.getItem("agirlikKayitlari")) || {};
+
+function sporlariCiz() {
+  const kutu = document.getElementById("spor-listesi");
+  kutu.innerHTML = "";
+
+  sporProgrami.forEach((item) => {
+    const yapildiMi = tamamlananlar.includes(item.gun);
+    const kart = document.createElement("div");
+    kart.className = "kart " + (yapildiMi ? "tamamlandi" : "");
+
+    const baslik = document.createElement("div");
+    baslik.className = "kart-baslik";
+    baslik.innerHTML = "<span>" + item.gun + "</span><small>" + item.baslik + "</small>";
+    kart.appendChild(baslik);
+
+    const liste = document.createElement("ul");
+    const ekstra = (JSON.parse(localStorage.getItem("eklenenHareketler")) || {})[item.gun] || [];
+    item.hareketler.concat(ekstra).forEach((h, sira) => {
+      const li = document.createElement("li");
+      li.className = "hareket-satir";
+
+      const yazi = document.createElement("span");
+      yazi.textContent = h;
+
+      const anahtar = item.gun + "-" + sira;
+      const input = document.createElement("input");
+      input.type = "text";
+      input.className = "agirlik-input";
+      input.placeholder = "Son kilo/tekrar (ör: 40 kg x 8)";
+      input.value = agirlikKayitlari[anahtar] || "";
+
+      const rmkutu = document.createElement("div");
+      rmkutu.innerHTML = hesapla1RmBilgisi(input.value);
+
+      input.addEventListener("input", () => {
+        agirlikKayitlari[anahtar] = input.value;
+        localStorage.setItem("agirlikKayitlari", JSON.stringify(agirlikKayitlari));
+        rmkutu.innerHTML = hesapla1RmBilgisi(input.value);
+      });
+
+      li.appendChild(yazi);
+      if (sira >= item.hareketler.length) {
+  const ekstraSira = sira - item.hareketler.length;
+  const silBtn = document.createElement("button");
+  silBtn.type = "button";
+  silBtn.textContent = "×";
+  silBtn.title = "Hareketi çıkar";
+  silBtn.style.cssText =
+    "margin-left: 8px; background: rgba(239, 68, 68, 0.2); color: #f87171; border: none; border-radius: 6px; padding: 1px 7px; cursor: pointer; font-weight: bold;";
+
+  silBtn.addEventListener("click", () => {
+    const tumEklenenler = JSON.parse(localStorage.getItem("eklenenHareketler") || "{}");
+    if (tumEklenenler[item.gun]) {
+      tumEklenenler[item.gun].splice(ekstraSira, 1);
+      localStorage.setItem("eklenenHareketler", JSON.stringify(tumEklenenler));
+      sporlariCiz();
+      if (typeof kasDengesiCiz === "function") {
+        kasDengesiCiz();
+      }
+    }
+  });
+
+  yazi.appendChild(silBtn);
+}
+      li.appendChild(input);
+      li.appendChild(rmkutu)
+      liste.appendChild(li);
+    });
+    kart.appendChild(liste);
+
+    const btn = document.createElement("button");
+    btn.className = "tik-btn";
+    btn.textContent = yapildiMi ? "✓ Tamamlandı" : "Tamamla";
+    btn.addEventListener("click", () => {
+      if (tamamlananlar.includes(item.gun)) {
+        tamamlananlar = tamamlananlar.filter((g) => g !== item.gun);
+      } else {
+        tamamlananlar.push(item.gun);
+      }
+      localStorage.setItem("tamamlananSporlar", JSON.stringify(tamamlananlar));
+      sporlariCiz();
+      ilerlemeGuncelle();
+    });
+    kart.appendChild(btn);
+
+    kutu.appendChild(kart);
+  });
+
+  ilerlemeGuncelle();
+}
+
+// 4. GÜNLÜK SU SAYACI
+let suLitre = parseFloat(localStorage.getItem("gunlukSu")) || 0;
+
+function suGuncelle() {
+  document.getElementById("su-sayac").textContent = suLitre.toFixed(2) + " L";
+}
+
+document.getElementById("su-ekle-btn").addEventListener("click", () => {
+  suLitre = suLitre + 0.25;
+  localStorage.setItem("gunlukSu", suLitre);
+  suGuncelle();
+});
+
+document.getElementById("su-sifirla-btn").addEventListener("click", () => {
+  suLitre = 0;
+  localStorage.setItem("gunlukSu", suLitre);
+  suGuncelle();
+});
+
+// 5. DİYET LİSTESİ
+function diyetiCiz() {
+  const kutu = document.getElementById("diyet-listesi");
+  kutu.innerHTML = diyetProgrami.map((item) => {
+    const icerikHtml = item.icerik.map((y) => "<li>" + y + "</li>").join("");
+    return (
+      '<div class="kart">' +
+        '<div class="kart-baslik">' +
+          "<span>" + item.ogun + "</span>" +
+          "<small>" + item.saat + "</small>" +
+        "</div>" +
+        "<ul>" + icerikHtml + "</ul>" +
+      "</div>"
+    );
+  }).join("");
+}
+
+// 6. TARİFLER (EKLEME VE SİLME)
+let tarifler = JSON.parse(localStorage.getItem("benimTariflerim")) || varsayilanTarifler;
+
+function tarifleriCiz() {
+  const kutu = document.getElementById("tarif-listesi");
+  kutu.innerHTML = "";
+
+  tarifler.forEach((t, sira) => {
+    const kart = document.createElement("div");
+    kart.className = "kart";
+
+    const malzemeHtml = t.malzemeler.map((m) => "<li>" + m + "</li>").join("");
+    const proteinHtml = t.protein
+      ? '<p style="font-size: 0.85rem; color: #10b981; font-weight: 600;">' + t.protein + "</p>"
+      : "";
+
+    kart.innerHTML =
+      '<div class="kart-baslik">' +
+        "<span>" + t.isim + "</span>" +
+        "<small>" + t.sure + "</small>" +
+      "</div>" +
+      "<ul>" + malzemeHtml + "</ul>" +
+      '<p style="font-size: 0.9rem; color: #cbd5e1;">' + t.yapilis + "</p>" +
+      proteinHtml +
+      '<button class="sil-btn">Tarifi Sil</button>';
+
+    kart.querySelector(".sil-btn").addEventListener("click", () => {
+      tarifler.splice(sira, 1);
+      localStorage.setItem("benimTariflerim", JSON.stringify(tarifler));
+      tarifleriCiz();
+    });
+
+    kutu.appendChild(kart);
+  });
+}
+
+document.getElementById("tarif-formu").addEventListener("submit", (e) => {
+  e.preventDefault();
+
+  const yeniTarif = {
+    isim: document.getElementById("tarif-isim").value.trim(),
+    sure: document.getElementById("tarif-sure").value.trim(),
+    malzemeler: document.getElementById("tarif-malzeme").value.split(",").map((m) => m.trim()),
+    protein: document.getElementById("tarif-protein").value.trim(),
+    yapilis: document.getElementById("tarif-yapilis").value.trim()
+  };
+
+  tarifler.push(yeniTarif);
+  localStorage.setItem("benimTariflerim", JSON.stringify(tarifler));
+  e.target.reset();
+  tarifleriCiz();
+});
+
+// BAŞLANGIÇ ÇİZİMLERİ
+sporlariCiz();
+diyetiCiz();
+tarifleriCiz();
+suGuncelle();
+// 7. HAFTALIK GELİŞİM FOTOĞRAFLARI (IndexedDB - Büyük Hafıza)
+(indexedDB + Chart.js)
+let kiloGrafikNesnesi = null;
+
+function dbAc() {
+  return new Promise((coz, reddet) => {
+    const istek = indexedDB.open("YasamPaneliDB", 1);
+    istek.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains("gelisim")) {
+        db.createObjectStore("gelisim", { keyPath: "id", autoIncrement: true });
+      }
+    };
+    istek.onsuccess = (e) => coz(e.target.result);
+    istek.onerror = (e) => reddet(e.target.error);
+  });
+}
+
+async function tumGelisimleriGetir() {
+  const db = await dbAc();
+  return new Promise((coz) => {
+    const islem = db.transaction("gelisim", "readonly");
+    const istek = islem.objectStore("gelisim").getAll();
+    istek.onsuccess = () => coz(istek.result || []);
+  });
+}
+
+function grafikCiz(kayitlar) {
+  if (typeof Chart === "undefined") return;
+  const tuval = document.getElementById("kilo-grafigi");
+  if (!tuval) return;
+
+  const etiketler = kayitlar.map((k) => k.tarih);
+  const kilolar = kayitlar.map((k) => {
+    const temiz = String(k.kilo).replace(",", ".").replace(/[^0-9.]/g, "");
+    return parseFloat(temiz) || 0;
+  });
+
+  if (kiloGrafikNesnesi) {
+    kiloGrafikNesnesi.destroy();
+  }
+
+  kiloGrafikNesnesi = new Chart(tuval, {
+    type: "line",
+    data: {
+      labels: etiketler,
+      datasets: [
+        {
+          label: "Kilo Değişimi (kg)",
+          data: kilolar,
+          borderColor: "#10b981",
+          backgroundColor: "rgba(16, 185, 129, 0.15)",
+          borderWidth: 3,
+          tension: 0.3,
+          fill: true,
+          pointRadius: 5,
+          pointBackgroundColor: "#10b981"
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { labels: { color: "#f1f5f9" } }
+      },
+      scales: {
+        x: { ticks: { color: "#94a3b8" }, grid: { color: "#334155" } },
+        y: { ticks: { color: "#94a3b8" }, grid: { color: "#334155" } }
+      }
+    }
+  });
+}
+
+async function gelisimiCiz() {
+  const kutu = document.getElementById("gelisim-listesi");
+  kutu.innerHTML = "";
+
+  const kayitlar = await tumGelisimleriGetir();
+  grafikCiz(kayitlar);
+
+  const tersten = kayitlar.slice().reverse();
+  tersten.forEach((kayit) => {
+    const kart = document.createElement("div");
+    kart.className = "kart";
+
+    kart.innerHTML =
+      '<div class="kart-baslik">' +
+        "<span>" + kayit.kilo + "</span>" +
+        "<small>" + kayit.tarih + "</small>" +
+      "</div>" +
+      '<img class="gelisim-img" src="' + kayit.foto + '" alt="Gelişim fotoğrafı" />' +
+      '<p style="font-size: 0.9rem; color: #cbd5e1;">' + (kayit.not || "") + "</p>" +
+      '<button class="sil-btn">Kaydı Sil</button>';
+
+    kart.querySelector(".sil-btn").addEventListener("click", async () => {
+      const silDb = await dbAc();
+      const silIslem = silDb.transaction("gelisim", "readwrite");
+      silIslem.objectStore("gelisim").delete(kayit.id);
+      silIslem.oncomplete = () => gelisimiCiz();
+    });
+
+    kutu.appendChild(kart);
+  });
+}
+
+document.getElementById("gelisim-formu").addEventListener("submit", (e) => {
+  e.preventDefault();
+
+  const dosya = document.getElementById("gelisim-foto").files[0];
+  if (!dosya) return;
+
+  const okuyucu = new FileReader();
+  okuyucu.onload = function (olay) {
+    const img = new Image();
+    img.onload = async function () {
+      const tuval = document.createElement("canvas");
+      const maxGenislik = 600;
+      const oran = maxGenislik / img.width;
+      tuval.width = maxGenislik;
+      tuval.height = img.height * oran;
+
+      tuval.getContext("2d").drawImage(img, 0, 0, tuval.width, tuval.height);
+      const kucukFoto = tuval.toDataURL("image/jpeg", 0.8);
+
+      const notKutusu = document.getElementById("gelisim-not");
+      const yeniKayit = {
+        tarih: new Date().toLocaleDateString("tr-TR"),
+        kilo: document.getElementById("gelisim-kilo").value.trim(),
+        not: notKutusu ? notKutusu.value.trim() : "",
+        foto: kucukFoto
+      };
+
+      const db = await dbAc();
+      const islem = db.transaction("gelisim", "readwrite");
+      islem.objectStore("gelisim").add(yeniKayit);
+      islem.oncomplete = () => {
+        e.target.reset();
+        gelisimiCiz();
+      };
+    };
+    img.src = olay.target.result;
+  };
+  okuyucu.readAsDataURL(dosya);
+});
+
+gelisimiCiz();
+
+// 8. VERİLERİ TANIYAN AKILLI AI KOÇ (GEMINI API)
+const anahtarInput = document.getElementById("ai-anahtar");
+const kayitliAnahtar = localStorage.getItem("geminiApiAnahtari");
+if (kayitliAnahtar) {
+  anahtarInput.value = kayitliAnahtar;
+}
+
+document.getElementById("anahtar-kaydet-btn").addEventListener("click", () => {
+  const deger = anahtarInput.value.trim();
+  if (!deger) return;
+  localStorage.setItem("geminiApiAnahtari", deger);
+  alert("API Anahtarı cihazına kaydedildi!");
+});
+
+function fotoKucultBase64(dosya) {
+  return new Promise((coz) => {
+    const okuyucu = new FileReader();
+    okuyucu.onload = (olay) => {
+      const img = new Image();
+      img.onload = () => {
+        const tuval = document.createElement("canvas");
+        const maxGenislik = 700;
+        const oran = maxGenislik / img.width;
+        tuval.width = maxGenislik;
+        tuval.height = img.height * oran;
+        tuval.getContext("2d").drawImage(img, 0, 0, tuval.width, tuval.height);
+        const veriUrl = tuval.toDataURL("image/jpeg", 0.8);
+        coz(veriUrl.split(",")[1]);
+      };
+      img.src = olay.target.result;
+    };
+    okuyucu.readAsDataURL(dosya);
+  });
+}
+
+async function aiGonder(soruMetni) {
+  const anahtar = localStorage.getItem("geminiApiAnahtari") || anahtarInput.value.trim();
+  const cevapKutusu = document.getElementById("ai-cevap");
+
+  if (!anahtar) {
+    cevapKutusu.textContent = "Önce yukarıdaki kutuya Gemini API anahtarını yapıştırıp 'Anahtarı Kaydet' butonuna basmalısın.";
+    return;
+  }
+
+  const foto1 = document.getElementById("ai-foto").files[0];
+  const foto2 = document.getElementById("ai-foto-2").files[0];
+
+  cevapKutusu.textContent = "Fotoğraflar ve veriler inceleniyor, lütfen bekle...";
+
+  const gelisimGecmisi = await tumGelisimleriGetir();
+  const kiloOzeti = gelisimGecmisi.length > 0
+    ? gelisimGecmisi.map((g) => g.tarih + ": " + g.kilo).join(" -> ")
+    : "Henüz kilo kaydı yok";
+
+  const programOzeti = sporProgrami.map((s) => s.gun + " (" + s.baslik + "): " + s.hareketler.join(", ")).join(" | ");
+
+  const arsivListesi = JSON.parse(localStorage.getItem("haftaArsivi")) || [];
+  const arsivOzeti = arsivListesi.length > 0
+    ? arsivListesi.map((a) => a.hafta + " haftası: " + a.tamamlanan).join(" | ")
+    : "Henüz geçmiş hafta kaydı yok";
+
+  const guncelAgirliklar = Object.entries(agirlikKayitlari)
+    .filter((cift) => cift[1].trim() !== "")
+    .map((cift) => cift[0] + ": " + cift[1])
+    .join(", ") || "Henüz girilmedi";
+
+  const sistemTalimati =
+    "Sen kullanıcının kişisel fitness koçu ve beslenme asistanısın. " +
+    "SADECE kullanıcının sorduğu konuya odaklan, konu dışına çıkma. " +
+    "Eğer fotoğraf gönderip vücut, kas veya iki fotoğraf arası değişim yorumu isterse kesinlikle yemek tarifi yazma; sadece kas gruplarını, duruşu, pozu ve iki fotoğraf arasındaki somut farkları detaylıca yorumla. " +
+    "Sadece tarif veya beslenme sorarsa yurt şartlarına uygun pratik yüksek proteinli çözümler ver. Türkçe ve net cevapla.\n\n" +
+    "KULLANICININ GÜNCEL VERİLERİ:\n" +
+    "- Bu hafta tamamlanan sporlar: " + (tamamlananlar.join(", ") || "Henüz yok") + " (" + tamamlananlar.length + "/7)\n" +
+    "- Bugünkü su tüketimi: " + suLitre.toFixed(2) + " L\n" +
+    "- Kilo geçmişi: " + kiloOzeti + "\n" +
+    "- Haftalık spor programı: " + programOzeti + "\n" +
+    "- Güncel ağırlık/tekrar notları: " + guncelAgirliklar + "\n" +
+    "- Geçmiş haftalar arşivi: " + arsivOzeti + "\n\n" +
+    "KULLANICI SORUSU: " + soruMetni;
+
+  const parcalar = [{ text: sistemTalimati }];
+
+  if (foto1) {
+    const b1 = await fotoKucultBase64(foto1);
+    parcalar.push({ inlineData: { mimeType: "image/jpeg", data: b1 } });
+  }
+
+  if (foto2) {
+    const b2 = await fotoKucultBase64(foto2);
+    parcalar.push({ inlineData: { mimeType: "image/jpeg", data: b2 } });
+  }
+
+    const modeller = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3-flash-preview"];
+  let sonHata = "";
+
+  for (let i = 0; i < modeller.length; i++) {
+    try {
+      const yanit = await fetch(
+        "https://generativelanguage.googleapis.com/v1beta/models/" + modeller[i] + ":generateContent",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": anahtar
+          },
+          body: JSON.stringify({
+            contents: [{ parts: parcalar }]
+          })
+        }
+      );
+
+      const veri = await yanit.json();
+      if (yanit.ok) {
+        cevapKutusu.textContent = veri.candidates[0].content.parts[0].text;
+        return;
+      }
+      sonHata = veri.error ? veri.error.message : "Bağlantı başarısız.";
+    } catch (hata) {
+      sonHata = hata.message;
+    }
+  }
+
+  cevapKutusu.textContent = "Şu an modeller yanıt vermiyor: " + sonHata;
+    
+  }
+
+document.getElementById("ai-formu").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const soru = document.getElementById("ai-soru").value.trim();
+  if (!soru) {
+    document.getElementById("ai-cevap").textContent = "Lütfen bir soru yaz veya iki fotoğraf seçip 'İki Fotoğrafı Karşılaştır' butonuna bas.";
+    return;
+  }
+  aiGonder(soru);
+});
+
+document.getElementById("ai-kiyasla-btn").addEventListener("click", () => {
+  const f1 = document.getElementById("ai-foto").files[0];
+  const f2 = document.getElementById("ai-foto-2").files[0];
+  if (!f1 || !f2) {
+    document.getElementById("ai-cevap").textContent = "Karşılaştırma yapabilmem için yukarıdaki iki kutudan da birer fotoğraf seçmelisin (1. Önce, 2. Sonra).";
+    return;
+  }
+  aiGonder("1. fotoğraf eski halim, 2. fotoğraf yeni halim. Bu iki fotoğrafı kas gelişimi, yağ oranı görünümü, duruş ve form değişimi açısından detaylıca karşılaştır. Yemek tarifi verme.");
+});
+function onizlemeBagla(inputId, imgId) {
+  document.getElementById(inputId).addEventListener("change", (e) => {
+    const dosya = e.target.files[0];
+    const img = document.getElementById(imgId);
+    if (dosya) {
+      img.src = URL.createObjectURL(dosya);
+      img.style.display = "block";
+    } else {
+      img.style.display = "none";
+    }
+  });
+}
+
+onizlemeBagla("ai-foto", "ai-onizleme-1");
+onizlemeBagla("ai-foto-2", "ai-onizleme-2");
+
+function sesliKonus(metin) {
+  if (!("speechSynthesis" in window)) {
+    return;
+  }
+  window.speechSynthesis.cancel();
+  const konusma = new SpeechSynthesisUtterance(metin);
+  konusma.lang = "tr-TR";
+  konusma.rate = 1;
+  window.speechSynthesis.speak(konusma);
+}
+
+// 9. SET ARASI DİNLENME SAYACI
+let sayacZamanlayici = null;
+let kalanSaniye = 0;
+
+function bipSesiCal() {
+  try {
+    const sesCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osilator = sesCtx.createOscillator();
+    osilator.type = "sine";
+    osilator.frequency.setValueAtTime(880, sesCtx.currentTime);
+    osilator.connect(sesCtx.destination);
+    osilator.start();
+    osilator.stop(sesCtx.currentTime + 0.35);
+  } catch (e) {}
+}
+
+function sayacBaslat(saniye) {
+  clearInterval(sayacZamanlayici);
+  kalanSaniye = saniye;
+  const ekran = document.getElementById("dinlenme-sure");
+  ekran.textContent = kalanSaniye + " sn";
+
+  sayacZamanlayici = setInterval(() => {
+    kalanSaniye--;
+    if (kalanSaniye <= 0) {
+      clearInterval(sayacZamanlayici);
+      ekran.textContent = "Süre Doldu!";
+      bipSesiCal();
+      sesliKonus("Dinlenme bitti, siradaki sete geçebilirsin.");
+    } else {
+      ekran.textContent = kalanSaniye + " sn";
+    }
+  }, 1000);
+}
+
+document.querySelectorAll(".sayac-btn").forEach((btn) => {
+  btn.addEventListener("click", () => sayacBaslat(parseInt(btn.dataset.sn, 10)));
+});
+
+document.getElementById("sayac-durdur-btn").addEventListener("click", () => {
+  clearInterval(sayacZamanlayici);
+  document.getElementById("dinlenme-sure").textContent = "Hazır";
+});
+
+// 10. GELİŞMİŞ HAREKET REHBERİ (EKİPMAN, TIKLANABİLİR SVG VE PROGRAMA EKLEME)
+const hareketRehberi = [
+  {
+    isim: "Elmas Şınav (Diamond Push-Up)",
+    kategori: "Göğüs",
+    ekipman: "Ekipmansız",
+    seviye: "Orta",
+    anaKaslar: ["İç Göğüs", "Arka Kol (Triceps)"],
+    yardimciKaslar: ["Ön Omuz", "Karın (Core)"],
+    anaBolgeler: ["gogus", "triceps"],
+    yardimciBolgeler: ["onOmuz", "karin"],
+    adimlar: [
+      "Ellerini göğüs hizasında başparmak ve işaret parmakların elmas şekli oluşturacak şekilde birleştir.",
+      "Vücudunu baştan topuğa düz tut, kalçayı düşürme.",
+      "Dirseklerini gövdene yakın tutarak göğsün ellerine yaklaşana kadar in ve yukarı it."
+    ],
+    ipucu: "Dirsekleri yanlara çok açma; omuzu korur ve yükü tam iç göğüs ile arka kola verir."
+  },
+  {
+    isim: "Bench Press",
+    kategori: "Göğüs",
+    ekipman: "Bar / Sehpa",
+    seviye: "Orta",
+    anaKaslar: ["Orta Göğüs"],
+    yardimciKaslar: ["Ön Omuz", "Arka Kol (Triceps)"],
+    anaBolgeler: ["gogus"],
+    yardimciBolgeler: ["onOmuz", "triceps"],
+    adimlar: [
+      "Sırtını sehpaya yasla, kürek kemiklerini hafifçe sık ve ayaklarını yere sağlam bas.",
+      "Barı omuz genişliğinden biraz geniş kavra ve göğüs ucunun hizasına kontrollü indir.",
+      "Göğsünden sektirmeden güçlüce yukarı it."
+    ],
+    ipucu: "Bileklerini geriye bükme, bar avuç içinin tam köküne otursun."
+  },
+  {
+    isim: "Incline Dumbbell Press",
+    kategori: "Göğüs",
+    ekipman: "Dambıl",
+    seviye: "Orta",
+    anaKaslar: ["Üst Göğüs"],
+    yardimciKaslar: ["Ön Omuz", "Arka Kol (Triceps)"],
+    anaBolgeler: ["gogus"],
+    yardimciBolgeler: ["onOmuz", "triceps"],
+    adimlar: [
+      "Sehpayı 30-45 derece eğime getir ve dambılları göğüs hizasında tut.",
+      "Dirseklerin gövdenle 45 derece açı yapacak şekilde kontrollü indir.",
+      "Yukarıda dambılları birbirine vurmadan üst göğsü sıkarak it."
+    ],
+    ipucu: "Sehpayı çok dik (60+ derece) yaparsan yük göğüsten omuza kayar."
+  },
+  {
+    isim: "Klasik Şınav (Push-Up)",
+    kategori: "Göğüs",
+    ekipman: "Ekipmansız",
+    seviye: "Başlangıç",
+    anaKaslar: ["Göğüs"],
+    yardimciKaslar: ["Ön Omuz", "Arka Kol (Triceps)", "Karın"],
+    anaBolgeler: ["gogus"],
+    yardimciBolgeler: ["onOmuz", "triceps", "karin"],
+    adimlar: [
+      "Ellerini omuz genişliğinden biraz geniş şekilde yere koy.",
+      "Gövdeni tek parça halinde göğsün yere değmeye yaklaşana kadar indir.",
+      "Nefes vererek başlangıç pozisyonuna it."
+    ],
+    ipucu: "Kalçayı yukarı kaldırma veya belini çukurlaştırma."
+  },
+  {
+    isim: "Lat Pulldown",
+    kategori: "Sırt",
+    ekipman: "Makine",
+    seviye: "Başlangıç",
+    anaKaslar: ["Kanat (Latissimus)"],
+    yardimciKaslar: ["Ön Kol (Biceps)", "Arka Omuz"],
+    anaBolgeler: ["sirt"],
+    yardimciBolgeler: ["biceps", "arkaOmuz"],
+    adimlar: [
+      "Barı omuz genişliğinden geniş kavra ve diz pedlerinin altına sıkıca otur.",
+      "Gövdeni hafifçe geriye yatırıp göğsünü yukarı çıkar.",
+      "Dirseklerini aşağı bastırarak barı üst göğsüne çek."
+    ],
+    ipucu: "Koldan değil, dirseklerini cebine çekiyormuş gibi sırtından çek."
+  },
+  {
+    isim: "Geniş Tutuş Pull-Up (Barfiks)",
+    kategori: "Sırt",
+    ekipman: "Ekipmansız",
+    seviye: "İleri",
+    anaKaslar: ["Kanat (V-Form)", "Üst Sırt"],
+    yardimciKaslar: ["Ön Kol (Biceps)", "Arka Omuz", "Karın"],
+    anaBolgeler: ["sirt"],
+    yardimciBolgeler: ["biceps", "arkaOmuz", "karin"],
+    adimlar: [
+      "Barı omuzdan geniş şekilde avuçlar karşıya bakacak biçimde tut.",
+      "Kürek kemiklerini aşağı bastırarak çenen barı geçene kadar kendini çek.",
+      "2 saniyede kontrollü şekilde aşağı in."
+    ],
+    ipucu: "Sallanmamak için karın ve bacak kaslarını hafifçe sık."
+  },
+  {
+    isim: "Seated Cable Row (Oturarak Kürek)",
+    kategori: "Sırt",
+    ekipman: "Makine",
+    seviye: "Başlangıç",
+    anaKaslar: ["Orta Sırt (Kalınlık)", "Kanat"],
+    yardimciKaslar: ["Ön Kol (Biceps)", "Arka Omuz"],
+    anaBolgeler: ["sirt"],
+    yardimciBolgeler: ["biceps", "arkaOmuz"],
+    adimlar: [
+      "Ayaklarını platforma daya, dizlerin çok hafif bükülü ve sırtın dik olsun.",
+      "Tutamacı karnına doğru çekip kürek kemiklerini birbirine yapıştır.",
+      "Sırtını kambur yapmadan kontrollü şekilde öne sal."
+    ],
+    ipucu: "Çekerken gövdeni geriye çok yatırma, yükü belinden değil sırtından al."
+  },
+  {
+    isim: "Dumbbell / Barbell Row",
+    kategori: "Sırt",
+    ekipman: "Dambıl / Bar",
+    seviye: "Orta",
+    anaKaslar: ["Orta Sırt", "Kanat"],
+    yardimciKaslar: ["Arka Omuz", "Ön Kol (Biceps)", "Arka Bacak"],
+    anaBolgeler: ["sirt"],
+    yardimciBolgeler: ["arkaOmuz", "biceps", "arkaBacak"],
+    adimlar: [
+      "Kalçanı geriye itip gövdeni yere yaklaşık 45 derece eğ, sırtın düz kalsın.",
+      "Ağırlığı kalça hizana doğru dirseklerini geriye çekerek kaldır.",
+      "En üstte 1 saniye sıkıp yavaşça indir."
+    ],
+    ipucu: "Belini kesinlikle yuvarlama; karın kaslarını sıkılı tut."
+  },
+  {
+    isim: "Pike Push-Up",
+    kategori: "Omuz",
+    ekipman: "Ekipmansız",
+    seviye: "Orta",
+    anaKaslar: ["Ön Omuz", "Yan Omuz"],
+    yardimciKaslar: ["Arka Kol (Triceps)", "Üst Göğüs"],
+    anaBolgeler: ["onOmuz"],
+    yardimciBolgeler: ["triceps", "gogus"],
+    adimlar: [
+      "Kalçanı yukarı kaldırarak vücudunu ters V şekline getir.",
+      "Başının tepesini ellerinin biraz önündeki noktaya doğru indir.",
+      "Omuzlarınla zemini iterek başlangıca dön."
+    ],
+    ipucu: "Ayaklarını ellerine yaklaştırdıkça omuz yükü artar."
+  },
+  {
+    isim: "Lateral Raise (Yana Açış)",
+    kategori: "Omuz",
+    ekipman: "Dambıl",
+    seviye: "Başlangıç",
+    anaKaslar: ["Yan Omuz (Genişlik)"],
+    yardimciKaslar: ["Ön Omuz", "Arka Omuz"],
+    anaBolgeler: ["onOmuz"],
+    yardimciBolgeler: ["arkaOmuz"],
+    adimlar: [
+      "İki elinde dambılla dik dur, dirseklerin çok hafif bükülü kalsın.",
+      "Kollarını omuz hizasına kadar yanlara aç; serçe parmağın hafif yukarı baksın.",
+      "Ağırlığı düşürmeden yavaşça indir."
+    ],
+    ipucu: "Omuzlarını kulaklarına çekme; ağırlığı yanlara uzağa itmeye odaklan."
+  },
+  {
+    isim: "Overhead Shoulder Press",
+    kategori: "Omuz",
+    ekipman: "Dambıl / Bar",
+    seviye: "Orta",
+    anaKaslar: ["Ön Omuz", "Yan Omuz"],
+    yardimciKaslar: ["Arka Kol (Triceps)", "Üst Sırt"],
+    anaBolgeler: ["onOmuz"],
+    yardimciBolgeler: ["triceps", "sirt"],
+    adimlar: [
+      "Dambıl veya barı omuz hizasında tut, karnını sık.",
+      "Ağırlığı başının üzerine doğru düz bir çizgide it.",
+      "Kulak hizana kadar kontrollü geri indir."
+    ],
+    ipucu: "Yukarı iterken belini geriye aşırı bükme."
+  },
+  {
+    isim: "Face Pull / Rear Delt Fly",
+    kategori: "Omuz",
+    ekipman: "Makine / Dambıl",
+    seviye: "Başlangıç",
+    anaKaslar: ["Arka Omuz (Rear Delt)"],
+    yardimciKaslar: ["Üst Sırt", "Ön Kol (Biceps)"],
+    anaBolgeler: ["arkaOmuz"],
+    yardimciBolgeler: ["sirt", "biceps"],
+    adimlar: [
+      "Halatı göz hizasında tut (veya öne eğilip dambılları yanlara aç).",
+      "Dirseklerini yüksekte tutarak halatı alnına/yüzüne doğru çek.",
+      "Arka omuzların kasıldığını hissedip yavaşça bırak."
+    ],
+    ipucu: "Duruş bozukluğunu düzeltir ve sırt/omuz dengesini korur."
+  },
+    {
+    isim: "Biceps Curl (Çanta / Dambıl)",
+    kategori: "Ön Kol",
+    ekipman: "Ekipmansız (Çanta) / Dambıl",
+    seviye: "Başlangıç",
+    anaBolgeler: ["biceps"],
+    yardimciBolgeler: ["karin"],
+    anaKaslar: ["Biceps (Uzun & Kısa Baş)", "Ön Kol (Bilek-Dirsek)"],
+    yardimciKaslar: ["Karın (Denge İçin)"],
+    adimlar: [
+      "Ayakta dik dur, dirseklerini vücudunun iki yanına sabitle.",
+      "Avuç içlerin karşıya bakacak şekilde ağırlığı nefes vererek yukarı kaldır.",
+      "Tepede biceps kasını 1 saniye sık, sonra 2-3 saniyede kontrollü indir."
+    ],
+    ipucu: "Ağırlığı kaldırırken belinden veya omuzlarından sallanarak güç alma; sadece dirseğin bükülsün."
+  },
+  {
+    isim: "Hammer Curl (Çekiç Tutuş)",
+    kategori: "Ön Kol",
+    ekipman: "Ekipmansız (Su Şişesi) / Dambıl",
+    seviye: "Başlangıç",
+    anaBolgeler: ["biceps"],
+    yardimciBolgeler: [],
+    anaKaslar: ["Brachialis (Kolu Kalınlaştıran Kas)", "Brachioradialis (Ön Kol)", "Biceps"],
+    yardimciKaslar: [],
+    adimlar: [
+      "Ağırlıkları avuç içlerin birbirine (vücuduna) bakacak şekilde çekiç gibi tut.",
+      "Dirseklerini sabit tutarak ağırlığı omuzlarına doğru kaldır.",
+      "Bileğini döndürmeden kontrollü şekilde başlangıç pozisyonuna indir."
+    ],
+    ipucu: "Kola dışarıdan bakıldığında kalın ve güçlü görünüm veren asıl hareket budur."
+  },
+  {
+    isim: "Dar Tutuş Chin-Up (Avuç İçi Bize)",
+    kategori: "Ön Kol",
+    ekipman: "Barfiks Demiri",
+    seviye: "Orta / İleri",
+    anaBolgeler: ["biceps", "sirt"],
+    yardimciBolgeler: ["karin"],
+    anaKaslar: ["Biceps (Tüm Başlar)", "Alt Kanat (Latissimus)"],
+    yardimciKaslar: ["Karın (Core)", "Kavrama Kasları"],
+    adimlar: [
+      "Barı omuz genişliğinde ve avuç içlerin sana bakacak şekilde kavra.",
+      "Çeneni barın üzerine çıkarana kadar kendini kollarınla yukarı çek.",
+      "İnerken kollarını tamamen kilitlemeden kontrollü şekilde aşağı bırak."
+    ],
+    ipucu: "Kendi vücut ağırlığınla biceps geliştirebileceğin en etkili harekettir."
+  },
+  {
+    isim: "Sandalye Dips",
+    kategori: "Arka Kol",
+    ekipman: "Ekipmansız",
+    seviye: "Başlangıç",
+    anaBolgeler: ["triceps"],
+    yardimciBolgeler: ["onOmuz", "gogus"],
+    anaKaslar: ["Triceps (Yan & İç Baş)"],
+    yardimciKaslar: ["Ön Omuz", "Alt Göğüs"],
+    adimlar: [
+      "Ellerini sandalyenin kenarına omuz genişliğinde koy, ayaklarını öne uzat.",
+      "Sırtını sandalyeye yakın tutarak dirseklerini geriye doğru bük ve in.",
+      "Kolların 90 derece olunca avuç içlerinle sandalyeyi iterek yukarı kalk."
+    ],
+    ipucu: "Dirseklerin yanlara açılmasın, geriye baksın. Zorlaştırmak için dizlerini düz uzat."
+  },
+  {
+    isim: "Elmas Şınav (Diamond Push-Up)",
+    kategori: "Arka Kol",
+    ekipman: "Ekipmansız",
+    seviye: "Orta",
+    anaBolgeler: ["triceps", "gogus"],
+    yardimciBolgeler: ["onOmuz", "karin"],
+    anaKaslar: ["Triceps (İç & Yan Baş)", "İç Göğüs"],
+    yardimciKaslar: ["Ön Omuz", "Karın (Core)"],
+    adimlar: [
+      "Şınav pozisyonunda ellerini göğsünün altında birleştir; başparmak ve işaret parmakların üçgen yapsın.",
+      "Vücudunu düz bir çizgi gibi tutarak göğsünü ellerine doğru indir.",
+      "Arka kollarınla yeri iterek başlangıç pozisyonuna dön."
+    ],
+    ipucu: "Bileklerin ağrıyorsa ellerini tamamen yapıştırmak yerine aralarında 3-4 parmak boşluk bırakabilirsin."
+  },
+  {
+    isim: "Overhead Triceps Extension",
+    kategori: "Arka Kol",
+    ekipman: "Ekipmansız (Su Şişesi) / Dambıl",
+    seviye: "Başlangıç",
+    anaBolgeler: ["triceps"],
+    yardimciBolgeler: ["karin"],
+    anaKaslar: ["Triceps (Uzun Baş - Kola Hacim Veren Kısım)"],
+    yardimciKaslar: ["Karın (Denge İçin)"],
+    adimlar: [
+      "Ağırlığı iki elinle başının üzerine kaldır, kolların kulaklarının yanında olsun.",
+      "Üst kollarını oynatmadan sadece dirseklerini bükerek ağırlığı ensene doğru indir.",
+      "Arka kolunu hissederek ağırlığı tekrar başının üzerine it."
+    ],
+    ipucu: "Tricepsin en büyük parçası olan uzun baş sadece kol başın yukarısındayken tam gerilir."
+  },
+  {
+    isim: "Pistol Squat",
+    kategori: "Bacak",
+    ekipman: "Ekipmansız",
+    seviye: "İleri",
+    anaKaslar: ["Ön Bacak (Quads)", "Kalça"],
+    yardimciKaslar: ["Arka Bacak", "Karın (Denge)"],
+    anaBolgeler: ["onBacak", "kalca"],
+    yardimciBolgeler: ["arkaBacak", "karin"],
+    adimlar: [
+      "Tek ayak üzerinde dengede dur, diğer bacağını düz şekilde öne uzat.",
+      "Kalçanı geriye ve aşağı indirerek kontrollü çömel.",
+      "Topuğundan iterek yukarı kalk."
+    ],
+    ipucu: "Denge için kollarını öne uzat; zorlanırsan arkana sandalye koyarak çalış."
+  },
+  {
+    isim: "Leg Press",
+    kategori: "Bacak",
+    ekipman: "Makine",
+    seviye: "Başlangıç",
+    anaKaslar: ["Ön Bacak (Quads)", "Kalça"],
+    yardimciKaslar: ["Arka Bacak"],
+    anaBolgeler: ["onBacak", "kalca"],
+    yardimciBolgeler: ["arkaBacak"],
+    adimlar: [
+      "Sırtını ve belini koltuğa tam yasla, ayaklarını omuz genişliğinde koy.",
+      "Dizlerini göğsüne doğru 90 dereceye kadar kontrollü indir.",
+      "Topuklarından iterek yukarı kaldır ama dizlerini kilitleme."
+    ],
+    ipucu: "İnişte belin koltuktan ayrılmasın."
+  },
+  {
+    isim: "Barbell / Goblet Squat",
+    kategori: "Bacak",
+    ekipman: "Dambıl / Bar",
+    seviye: "Orta",
+    anaKaslar: ["Ön Bacak (Quads)", "Kalça"],
+    yardimciKaslar: ["Arka Bacak", "Karın", "Alt Sırt"],
+    anaBolgeler: ["onBacak", "kalca"],
+    yardimciBolgeler: ["arkaBacak", "karin", "sirt"],
+    adimlar: [
+      "Ayaklarını omuz genişliğinde aç, parmak uçların hafif dışa baksın.",
+      "Göğsünü dik tutup kalçanı geriye vererek uylukların yere paralel olana kadar çömel.",
+      "Ayak tabanından yeri iterek güçlüce kalk."
+    ],
+    ipucu: "Dizlerin içe çökmesin, ayak parmaklarınla aynı yöne baksın."
+  },
+  {
+    isim: "Romanian Deadlift (RDL)",
+    kategori: "Bacak",
+    ekipman: "Dambıl / Bar",
+    seviye: "Orta",
+    anaKaslar: ["Arka Bacak (Hamstring)", "Kalça"],
+    yardimciKaslar: ["Sırt", "Karın"],
+    anaBolgeler: ["arkaBacak", "kalca"],
+    yardimciBolgeler: ["sirt", "karin"],
+    adimlar: [
+      "Dizlerin çok hafif bükülü kalsın, sırtını düz tut.",
+      "Kalçanı geriye iterek ağırlığı bacaklarına yakın şekilde diz altına indir.",
+      "Kalçanı öne iterek dik pozisyona dön."
+    ],
+    ipucu: "Belini bükme; hareket tamamen kalça menteşesinden yapılmalı."
+  },
+  {
+    isim: "Plank",
+    kategori: "Karın",
+    ekipman: "Ekipmansız",
+    seviye: "Başlangıç",
+    anaKaslar: ["Tüm Karın (Core)"],
+    yardimciKaslar: ["Ön Omuz", "Kalça"],
+    anaBolgeler: ["karin"],
+    yardimciBolgeler: ["onOmuz", "kalca"],
+    adimlar: [
+      "Dirseklerini omuzlarının tam altına yerleştir ve parmak uçlarında yüksel.",
+      "Başından topuğuna düz bir çizgi oluştur.",
+      "Karnını ve kalçanı sıkıp düzenli nefes alarak süreyi tamamla."
+    ],
+    ipucu: "Belin çukurlaşmaya başlarsa seti bitir veya kalçanı hafif yukarı al."
+  },
+  {
+    isim: "L-Sit (Core & Denge)",
+    kategori: "Karın",
+    ekipman: "Ekipmansız",
+    seviye: "İleri",
+    anaKaslar: ["Alt Karın", "Tüm Core"],
+    yardimciKaslar: ["Ön Omuz", "Arka Kol (Triceps)", "Ön Bacak"],
+    anaBolgeler: ["karin"],
+    yardimciBolgeler: ["onOmuz", "triceps", "onBacak"],
+    adimlar: [
+      "Ellerini yere veya paralel bara koyup omuzlarını aşağı bastırarak kendini kaldır.",
+      "Bacaklarını dizlerini bükmeden öne doğru L şeklinde uzat.",
+      "Dengeyi koruyarak pozisyonu tut."
+    ],
+    ipucu: "Başlangıçta dizlerini göğsüne çekerek (Tuck L-Sit) başlayabilirsin."
+  },
+  {
+    isim: "Hanging Leg Raise",
+    kategori: "Karın",
+    ekipman: "Ekipmansız",
+    seviye: "Orta",
+    anaKaslar: ["Alt Karın", "Karın"],
+    yardimciKaslar: ["Ön Bacak", "Kanat (Tutuş)"],
+    anaBolgeler: ["karin"],
+    yardimciBolgeler: ["onBacak", "sirt"],
+    adimlar: [
+      "Barfiks barına asıl, sallanmayı durdur.",
+      "Bacaklarını göğsüne doğru yukarı kaldırırken kalçanı hafifçe öne kıvır.",
+      "Sallanmadan yavaşça aşağı indir."
+    ],
+    ipucu: "Bacakları sallamak yerine leğen kemiğini yukarı kıvırmaya odaklan."
+  },
+  {
+    isim: "Russian Twist",
+    kategori: "Karın",
+    ekipman: "Ekipmansız",
+    seviye: "Başlangıç",
+    anaKaslar: ["Yan Karın (Oblikler)", "Karın"],
+    yardimciKaslar: ["Ön Bacak"],
+    anaBolgeler: ["karin"],
+    yardimciBolgeler: ["onBacak"],
+    adimlar: [
+      "Yere otur, dizlerini bük ve gövdeni hafifçe geriye yatır.",
+      "Ellerini birleştirip gövdeni bir sağa bir sola çevir.",
+      "Her dönüşte yan karın kaslarını sık."
+    ],
+    ipucu: "Sadece kollarını değil, tüm üst gövdeni (omuzlarını) çevir."
+  }
+];
+
+let aktifKasFiltresi = "Tümü";
+let sadeceEkipmansiz = false;
+let aktifBolgeFiltresi = null;
+let seciliHareketAdi = hareketRehberi[0].isim;
+
+function vucutSvgOlustur(anaBolgeler, yardimciBolgeler) {
+  function renk(bolge) {
+    if (anaBolgeler.includes(bolge)) return "#10b981";
+    if (yardimciBolgeler.includes(bolge)) return "#f59e0b";
+    return "#334155";
+  }
+
+  const onSvg =
+    '<div class="vucut-figuru">' +
+      '<svg viewBox="0 0 120 230">' +
+        '<circle cx="60" cy="22" r="14" fill="#475569" />' +
+        '<rect x="53" y="36" width="14" height="8" rx="3" fill="#475569" />' +
+        '<ellipse data-bolge="onOmuz" style="cursor:pointer" cx="26" cy="54" rx="10" ry="8" fill="' + renk("onOmuz") + '" />' +
+        '<ellipse data-bolge="onOmuz" style="cursor:pointer" cx="94" cy="54" rx="10" ry="8" fill="' + renk("onOmuz") + '" />' +
+        '<path data-bolge="gogus" style="cursor:pointer" d="M35 46 Q60 44 85 46 L82 72 Q60 76 38 72 Z" fill="' + renk("gogus") + '" />' +
+        '<rect data-bolge="karin" style="cursor:pointer" x="42" y="75" width="36" height="44" rx="8" fill="' + renk("karin") + '" />' +
+        '<rect data-bolge="biceps" style="cursor:pointer" x="17" y="64" width="12" height="34" rx="6" fill="' + renk("biceps") + '" />' +
+        '<rect data-bolge="biceps" style="cursor:pointer" x="91" y="64" width="12" height="34" rx="6" fill="' + renk("biceps") + '" />' +
+        '<rect x="15" y="100" width="10" height="28" rx="5" fill="#475569" />' +
+        '<rect x="95" y="100" width="10" height="28" rx="5" fill="#475569" />' +
+        '<rect data-bolge="onBacak" style="cursor:pointer" x="37" y="123" width="20" height="52" rx="8" fill="' + renk("onBacak") + '" />' +
+        '<rect data-bolge="onBacak" style="cursor:pointer" x="63" y="123" width="20" height="52" rx="8" fill="' + renk("onBacak") + '" />' +
+        '<rect x="39" y="178" width="15" height="42" rx="6" fill="#475569" />' +
+        '<rect x="66" y="178" width="15" height="42" rx="6" fill="#475569" />' +
+      "</svg>" +
+      "<span>Ön (Kasa Tıkla)</span>" +
+    "</div>";
+
+  const arkaSvg =
+    '<div class="vucut-figuru">' +
+      '<svg viewBox="0 0 120 230">' +
+        '<circle cx="60" cy="22" r="14" fill="#475569" />' +
+        '<rect x="53" y="36" width="14" height="8" rx="3" fill="#475569" />' +
+        '<ellipse data-bolge="arkaOmuz" style="cursor:pointer" cx="26" cy="54" rx="10" ry="8" fill="' + renk("arkaOmuz") + '" />' +
+        '<ellipse data-bolge="arkaOmuz" style="cursor:pointer" cx="94" cy="54" rx="10" ry="8" fill="' + renk("arkaOmuz") + '" />' +
+        '<path data-bolge="sirt" style="cursor:pointer" d="M35 46 L85 46 L76 96 L44 96 Z" fill="' + renk("sirt") + '" />' +
+        '<rect x="44" y="98" width="32" height="16" rx="4" fill="#475569" />' +
+        '<rect data-bolge="triceps" style="cursor:pointer" x="17" y="64" width="12" height="34" rx="6" fill="' + renk("triceps") + '" />' +
+        '<rect data-bolge="triceps" style="cursor:pointer" x="91" y="64" width="12" height="34" rx="6" fill="' + renk("triceps") + '" />' +
+        '<rect x="15" y="100" width="10" height="28" rx="5" fill="#475569" />' +
+        '<rect x="95" y="100" width="10" height="28" rx="5" fill="#475569" />' +
+        '<rect data-bolge="kalca" style="cursor:pointer" x="37" y="116" width="21" height="22" rx="8" fill="' + renk("kalca") + '" />' +
+        '<rect data-bolge="kalca" style="cursor:pointer" x="62" y="116" width="21" height="22" rx="8" fill="' + renk("kalca") + '" />' +
+        '<rect data-bolge="arkaBacak" style="cursor:pointer" x="38" y="140" width="19" height="38" rx="7" fill="' + renk("arkaBacak") + '" />' +
+        '<rect data-bolge="arkaBacak" style="cursor:pointer" x="63" y="140" width="19" height="38" rx="7" fill="' + renk("arkaBacak") + '" />' +
+        '<rect x="39" y="180" width="15" height="40" rx="6" fill="#475569" />' +
+        '<rect x="66" y="180" width="15" height="40" rx="6" fill="#475569" />' +
+      "</svg>" +
+      "<span>Arka (Kasa Tıkla)</span>" +
+    "</div>";
+
+  const aciklama =
+    '<div style="display:flex; justify-content:center; gap:16px; font-size:0.78rem; margin-top:6px;">' +
+      '<span style="color:#10b981;">● Çok İyi Çalıştırır</span>' +
+      '<span style="color:#f59e0b;">● Kısmen Çalıştırır</span>' +
+    "</div>";
+
+  return '<div class="vucut-harita-kutu">' + onSvg + arkaSvg + "</div>" + aciklama;
+}
+
+function hareketDetayCiz(hareket) {
+  const detayKutu = document.getElementById("hareket-detay");
+  if (!hareket) {
+    detayKutu.innerHTML = "<p>Bu filtreye uygun hareket bulunamadı.</p>";
+    return;
+  }
+
+  const anaRozetler = hareket.anaKaslar
+    .map((k) => '<span class="kas-rozet">' + k + "</span>")
+    .join("");
+  const yardimciRozetler = hareket.yardimciKaslar
+    .map((k) => '<span class="kas-rozet" style="color:#f59e0b; border-color:#f59e0b; background:rgba(245,158,11,0.12);">' + k + "</span>")
+    .join("");
+  const adimHtml = hareket.adimlar.map((a) => "<li>" + a + "</li>").join("");
+
+  const gunSecenekleri = sporProgrami
+    .map((s) => '<option value="' + s.gun + '">' + s.gun + " (" + s.baslik + ")</option>")
+    .join("");
+     
+let bolgeMetniHtml = '<div class="calisan-bolgeler-ozet">';
+
+if (hareket.anaKaslar && hareket.anaKaslar.length > 0) {
+  bolgeMetniHtml +=
+    '<p class="bolge-satir"><span class="nokta-ana">●</span> <strong>Çok İyi Çalıştırır:</strong> ' +
+    hareket.anaKaslar.join(", ") +
+    "</p>";
+}
+
+if (hareket.yardimciKaslar && hareket.yardimciKaslar.length > 0) {
+  bolgeMetniHtml +=
+    '<p class="bolge-satir"><span class="nokta-yardimci">●</span> <strong>Kısmen Çalıştırır:</strong> ' +
+    hareket.yardimciKaslar.join(", ") +
+    "</p>";
+}
+
+bolgeMetniHtml += "</div>";
+
+bolgeMetniHtml += "</div>";
+
+  detayKutu.innerHTML =
+    '<div class="kart-baslik">' +
+      "<span>" + hareket.isim + "</span>" +
+      "<small>" + hareket.ekipman + " • " + hareket.seviye + "</small>" +
+    "</div>" +
+    '<div style="display:flex; flex-direction:column; gap:4px;">' +
+      '<div><small style="color:#10b981; font-weight:600; margin-right:6px;">Çok iyi çalıştırır:</small>' + anaRozetler + "</div>" +
+      (yardimciRozetler ? '<div><small style="color:#f59e0b; font-weight:600; margin-right:6px;">Kısmen çalıştırır:</small>' + yardimciRozetler + "</div>" : "") +
+    "</div>" +
+    vucutSvgOlustur(hareket.anaBolgeler, hareket.yardimciBolgeler) +
+
+    vucutSvgOlustur(hareket.anaBolgeler, hareket.yardimciBolgeler) +
+  bolgeMetniHtml +
+
+    '<h4 style="margin-top: 8px; color: #f1f5f9;">Nasıl Yapılır?</h4>' +
+    "<ul>" + adimHtml + "</ul>" +
+    '<p style="font-size: 0.85rem; color: #10b981;"><strong>İpucu:</strong> ' + hareket.ipucu + "</p>" +
+    '<div class="program-ekle-bar">' +
+      '<select id="program-gun-sec">' + gunSecenekleri + "</select>" +
+      '<button type="button" id="programa-ekle-btn" class="kucuk-btn">+ Programıma Ekle</button>' +
+    "</div>";
+
+  detayKutu.querySelectorAll("[data-bolge]").forEach((kasSekli) => {
+    kasSekli.addEventListener("click", () => {
+      aktifBolgeFiltresi = kasSekli.dataset.bolge;
+      hareketListesiCiz();
+    });
+  });
+
+  document.getElementById("programa-ekle-btn").addEventListener("click", () => {
+    const secilenGun = document.getElementById("program-gun-sec").value;
+    const eklenenler = JSON.parse(localStorage.getItem("eklenenHareketler")) || {};
+    if (!eklenenler[secilenGun]) eklenenler[secilenGun] = [];
+    eklenenler[secilenGun].push(hareket.isim + " 3x10");
+    localStorage.setItem("eklenenHareketler", JSON.stringify(eklenenler));
+    sporlariCiz();
+    kasDengesiCiz();
+    alert(hareket.isim + " -> " + secilenGun + " gününe eklendi!");
+  });
+}
+
+function hareketListesiCiz() {
+  const listeKutu = document.getElementById("hareket-secim-listesi");
+  listeKutu.innerHTML = "";
+
+  const suzulen = hareketRehberi.filter((h) => {
+    const katUygun = aktifKasFiltresi === "Tümü" || h.kategori === aktifKasFiltresi;
+    const yurtUygun = !sadeceEkipmansiz || h.ekipman === "Ekipmansız";
+    const bolgeUygun = !aktifBolgeFiltresi || h.anaBolgeler.includes(aktifBolgeFiltresi) || h.yardimciBolgeler.includes(aktifBolgeFiltresi);
+    return katUygun && yurtUygun && bolgeUygun;
+  });
+
+  if (!suzulen.some((h) => h.isim === seciliHareketAdi) && suzulen.length > 0) {
+    seciliHareketAdi = suzulen[0].isim;
+  }
+
+  suzulen.forEach((h) => {
+    const btn = document.createElement("button");
+    btn.className = "hareket-oge-btn " + (h.isim === seciliHareketAdi ? "aktif" : "");
+    btn.innerHTML = "<span>" + h.isim + "</span><small>" + h.ekipman + "</small>";
+
+    btn.addEventListener("click", () => {
+      seciliHareketAdi = h.isim;
+      hareketListesiCiz();
+    });
+
+    listeKutu.appendChild(btn);
+  });
+
+  const secili = suzulen.find((h) => h.isim === seciliHareketAdi);
+  hareketDetayCiz(secili);
+}
+
+document.querySelectorAll("#kas-filtreleri .filtre-btn").forEach((btn) => {
+  if (btn.id === "yurt-filtre-btn") return;
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#kas-filtreleri .filtre-btn").forEach((b) => {
+      if (b.id !== "yurt-filtre-btn") b.classList.remove("aktif");
+    });
+    btn.classList.add("aktif");
+    aktifKasFiltresi = btn.dataset.kas;
+    aktifBolgeFiltresi = null;
+    hareketListesiCiz();
+  });
+});
+
+document.getElementById("yurt-filtre-btn").addEventListener("click", (e) => {
+  sadeceEkipmansiz = !sadeceEkipmansiz;
+  e.target.classList.toggle("aktif", sadeceEkipmansiz);
+  hareketListesiCiz();
+});
+
+hareketListesiCiz();
+// 11. HAFTALIK & AYLIK KAS DENGESİ ANALİZİ (RADAR GRAFİK)
+let kasRadarGrafigi = null;
+let analizModu = "haftalik";
+
+function anaKasGrubunaCevir(bolgeId) {
+  if (bolgeId === "gogus") return "Göğüs";
+  if (bolgeId === "sirt") return "Sırt";
+  if (bolgeId === "omuz" || bolgeId === "onOmuz" || bolgeId === "yanOmuz" || bolgeId === "arkaOmuz") return "Omuz";
+  if (bolgeId === "biceps" || bolgeId === "on-kol") return "Ön Kol";
+  if (bolgeId === "triceps" || bolgeId === "arka-kol") return "Arka Kol";
+  if (bolgeId === "karin") return "Karın";
+  return "Bacak";
+}
+
+function tamamlananGunleriCikar(veri) {
+  if (!veri) return [];
+  if (Array.isArray(veri)) return veri;
+  if (Array.isArray(veri.gunler)) return veri.gunler;
+  if (Array.isArray(veri.tamamlananlar)) return veri.tamamlananlar;
+  if (veri.tamamlanan && typeof veri.tamamlanan === "object") {
+    return Object.keys(veri.tamamlanan).filter(function (g) {
+      return veri.tamamlanan[g] === true;
+    });
+  }
+  if (typeof veri === "object") {
+    return Object.keys(veri).filter(function (g) {
+      return veri[g] === true;
+    });
+  }
+  return [];
+}
+
+function gunPuaniniEkle(gunAdi, puanlar, eklenenler) {
+  const gunVerisi = sporProgrami.find(function (s) {
+    return s.gun === gunAdi;
+  });
+  if (!gunVerisi) return;
+
+  const gununHareketleri = (gunVerisi.hareketler || []).concat(eklenenler[gunVerisi.gun] || []);
+
+  gununHareketleri.forEach(function (metin) {
+    const kucukMetin = metin.toLowerCase();
+
+    hareketRehberi.forEach(function (h) {
+      const temizIsim = h.isim.split("(")[0].trim().toLowerCase();
+      if (kucukMetin.indexOf(temizIsim) !== -1) {
+        (h.anaBolgeler || []).forEach(function (b) {
+          puanlar[anaKasGrubunaCevir(b)] += 2;
+        });
+        (h.yardimciBolgeler || []).forEach(function (b) {
+          puanlar[anaKasGrubunaCevir(b)] += 1;
+        });
+      }
+    });
+  });
+}
+
+function kasDengesiCiz() {
+  const tuval = document.getElementById("kas-dengesi-grafik");
+  const yorumKutusu = document.getElementById("kas-dengesi-yorum");
+  if (!tuval || typeof Chart === "undefined") return;
+
+  const puanlar = {
+    "Göğüs": 0,
+    "Sırt": 0,
+    "Omuz": 0,
+    "Ön Kol": 0,
+    "Arka Kol": 0,
+    "Bacak": 0,
+    "Karın": 0
+  };
+
+  const eklenenler = JSON.parse(localStorage.getItem("eklenenHareketler") || "{}");
+  let toplamTamamlananGun = 0;
+
+  if (analizModu === "haftalik") {
+    sporProgrami.forEach(function (gunVerisi) {
+      gunPuaniniEkle(gunVerisi.gun, puanlar, eklenenler);
+    });
+  } else {
+    const buHafta = tamamlananGunleriCikar(JSON.parse(localStorage.getItem("tamamlananSporlar") || "{}"));
+    const arsiv = JSON.parse(localStorage.getItem("haftaArsivi") || "[]");
+    const sonUcHafta = arsiv.slice(-3);
+
+    buHafta.forEach(function (gunAdi) {
+      toplamTamamlananGun += 1;
+      gunPuaniniEkle(gunAdi, puanlar, eklenenler);
+    });
+
+    sonUcHafta.forEach(function (eskiHafta) {
+      const eskiGunler = tamamlananGunleriCikar(eskiHafta);
+      eskiGunler.forEach(function (gunAdi) {
+        toplamTamamlananGun += 1;
+        gunPuaniniEkle(gunAdi, puanlar, eklenenler);
+      });
+    });
+  }
+
+  const etiketler = Object.keys(puanlar);
+  const degerler = Object.values(puanlar);
+
+  if (kasRadarGrafigi) {
+    kasRadarGrafigi.destroy();
+  }
+
+  kasRadarGrafigi = new Chart(tuval, {
+    type: "radar",
+    data: {
+      labels: etiketler,
+      datasets: [{
+        label: analizModu === "haftalik" ? "Haftalık Plan Yükü" : "Son 4 Hafta Gerçekleşen Yük",
+        data: degerler,
+        backgroundColor: analizModu === "haftalik" ? "rgba(16, 185, 129, 0.25)" : "rgba(59, 130, 246, 0.25)",
+        borderColor: analizModu === "haftalik" ? "#10b981" : "#3b82f6",
+        pointBackgroundColor: analizModu === "haftalik" ? "#10b981" : "#3b82f6",
+        borderWidth: 2
+      }]
+    },
+    options: {
+      scales: {
+        r: {
+          beginAtZero: true,
+          ticks: { stepSize: 2, color: "#94a3b8", backdropColor: "transparent" },
+          grid: { color: "rgba(148, 163, 184, 0.2)" },
+          angleLines: { color: "rgba(148, 163, 184, 0.2)" },
+          pointLabels: { color: "#f1f5f9", font: { size: 12 } }
+        }
+      },
+      plugins: {
+        legend: { labels: { color: "#f1f5f9" } }
+      }
+    }
+  });
+
+  let enYuksek = etiketler[0];
+  let enDusuk = etiketler[0];
+  etiketler.forEach(function (etiket) {
+    if (puanlar[etiket] > puanlar[enYuksek]) enYuksek = etiket;
+    if (puanlar[etiket] < puanlar[enDusuk]) enDusuk = etiket;
+  });
+
+  if (analizModu === "aylik" && puanlar[enYuksek] === 0) {
+    yorumKutusu.textContent = "Son 4 haftada henüz tamamlanmış antrenman yok. Günleri 'Tamamla' yaptıkça aylık gerçek grafiğin dolacak.";
+  } else if (puanlar[enYuksek] === 0) {
+    yorumKutusu.textContent = "Henüz eşleşen hareket bulunamadı.";
+  } else {
+    const baslik = analizModu === "haftalik"
+      ? "Haftalık Plan Analizi:"
+      : "Aylık Gerçekleşen (" + toplamTamamlananGun + " gün tamamlandı):";
+
+    yorumKutusu.innerHTML =
+      "<strong>" + baslik + "</strong> En yoğun bölgen <strong>" +
+      enYuksek + "</strong> (" + puanlar[enYuksek] +
+      " puan), en az yük alan bölgen <strong>" +
+      enDusuk + "</strong> (" + puanlar[enDusuk] + " puan).";
+  }
+}
+
+const haftalikBtn = document.getElementById("analiz-haftalik-btn");
+const aylikBtn = document.getElementById("analiz-aylik-btn");
+
+if (haftalikBtn && aylikBtn) {
+  haftalikBtn.addEventListener("click", function () {
+    analizModu = "haftalik";
+    haftalikBtn.classList.add("aktif");
+    aylikBtn.classList.remove("aktif");
+    kasDengesiCiz();
+  });
+
+  aylikBtn.addEventListener("click", function () {
+    analizModu = "aylik";
+    aylikBtn.classList.add("aktif");
+    haftalikBtn.classList.remove("aktif");
+    kasDengesiCiz();
+  });
+}
+
+kasDengesiCiz();
+// 12. AKILLI 1RM VE AĞIRLIK ARTIŞ ÖNERİSİ
+function hesapla1RmBilgisi(kayitMetni) {
+  if (!kayitMetni) return "";
+  const sayilar = kayitMetni.replace(/,/g, ".").match(/\d+(?:\.\d+)?/g);
+  if (!sayilar || sayilar.length < 2) return "";
+
+  const kilo = parseFloat(sayilar[0]);
+  const tekrar = parseFloat(sayilar[1]);
+  if (kilo <= 0 || tekrar <= 0 || tekrar > 30) return "";
+
+  const birRm = Math.round(kilo * (1 + tekrar / 30) * 10) / 10;
+  let oneri = "Aynı kiloda 10 tekrara ulaşmayı hedefle.";
+  if (tekrar >= 10) {
+    oneri = "Güç artışı hazır! Sonraki sette " + (kilo + 2.5) + " kg dene.";
+  }
+
+  return (
+    '<div class="bir-rm-bilgi" style="font-size: 0.78rem; color: #38bdf8; margin-top: 3px;">' +
+    "Tahmini 1RM: <strong>" + birRm + " kg</strong> • " + oneri +
+    "</div>"
+  );
+}
+// 13. VERİ YEDEKLEME (JSON İNDİR & YÜKLE)
+const yedekAnahtarlari = [
+  "tamamlananSporlar",
+  "aktifHafta",
+  "haftaArsivi",
+  "agirlikKayitlari",
+  "eklenenHareketler",
+  "gunlukSu",
+  "sonSuTarihi",
+  "benimTariflerim"
+];
+
+const yedekIndirBtn = document.getElementById("yedek-indir-btn");
+if (yedekIndirBtn) {
+  yedekIndirBtn.addEventListener("click", function () {
+    const yedekPaketi = {};
+    yedekAnahtarlari.forEach(function (anahtar) {
+      const deger = localStorage.getItem(anahtar);
+      if (deger !== null) {
+        yedekPaketi[anahtar] = deger;
+      }
+    });
+
+    const jsonMetin = JSON.stringify(yedekPaketi, null, 2);
+    const dosya = new Blob([jsonMetin], { type: "application/json" });
+    const geciciLink = document.createElement("a");
+    geciciLink.href = URL.createObjectURL(dosya);
+    geciciLink.download = "yasam-panelim-yedek.json";
+    geciciLink.click();
+    URL.revokeObjectURL(geciciLink.href);
+  });
+}
+
+const yedekYukleInput = document.getElementById("yedek-yukle-input");
+if (yedekYukleInput) {
+  yedekYukleInput.addEventListener("change", function (e) {
+    const secilenDosya = e.target.files[0];
+    if (!secilenDosya) return;
+
+    const okuyucu = new FileReader();
+    okuyucu.onload = function (olay) {
+      try {
+        const icerik = JSON.parse(olay.target.result);
+        yedekAnahtarlari.forEach(function (anahtar) {
+          if (icerik[anahtar] !== undefined) {
+            localStorage.setItem(anahtar, icerik[anahtar]);
+          }
+        });
+        alert("Yedek başarıyla yüklendi! Sayfa yenileniyor.");
+        location.reload();
+      } catch (hata) {
+        alert("Geçersiz yedek dosyası seçildi.");
+      }
+    };
+    okuyucu.readAsText(secilenDosya);
+  });
+}
+// 14. ÇEVRİMDIŞI PWA (SERVICE WORKER)
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("service-worker.js").catch(function (hata) {
+    console.log("Service Worker kaydı:", hata);
+  });
+}

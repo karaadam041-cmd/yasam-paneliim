@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kişisel Yaşam Panelim</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <header class="ust-bar">
+    <h1>Yaşam Panelim</h1>
+    <nav class="menu">
+      <button class="sekme-btn" data-hedef="hareketler" >hareketler</button>
+      <button class="sekme-btn" data-hedef="ai-koc">AI Koç</button>
+      <button class="sekme-btn" data-hedef="gelisim">Gelişimim</button>
+      <button class="sekme-btn aktif" data-hedef="spor">Spor Düzeni</button>
+      <button class="sekme-btn" data-hedef="diyet">Diyet Listesi</button>
+      <button class="sekme-btn" data-hedef="tarifler">Tariflerim</button>
+    </nav>
+  </header>
+
+  <main class="icerik">
+
+    <!-- YENİ: Haftalık İlerleme ve Günlük Su Sayacı -->
+    <section class="durum-cubugu">
+      <div class="durum-kutu">
+        <div class="durum-ust">
+          <span>Haftalık Spor İlerlemesi</span>
+          <strong id="spor-ozet">0 / 7 gün</strong>
+        </div>
+        <div class="ilerleme-dis">
+          <div id="spor-cubuk" class="ilerleme-ic"></div>
+        </div>
+      </div>
+
+      <div class="durum-kutu">
+        <div class="durum-ust">
+          <span>Günlük Su Takibi</span>
+          <strong id="su-sayac">0.00 L</strong>
+        </div>
+        <div class="su-butonlar">
+          <button id="su-ekle-btn" class="kucuk-btn">+ 250 ml İçtim</button>
+          <button id="su-sifirla-btn" class="kucuk-btn ikincil">Sıfırla</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="spor" class="panel aktif">
+      <h2>Haftalık Spor Programım</h2>
+      <div class="sayac-bar">
+        <span>Set Arası Dinlenme: <strong id="dinlenme-sure">Hazır</strong></span>
+        <div class="su-butonlar">
+          <button type="button" class="kucuk-btn sayac-btn" data-sn="60">60 sn</button>
+          <button type="button" class="kucuk-btn sayac-btn" data-sn="90">90 sn</button>
+          <button type="button" class="kucuk-btn sayac-btn" data-sn="120">120 sn</button>
+          <button type="button" id="sayac-durdur-btn" class="kucuk-btn ikincil">Durdur</button>
+        </div>
+      </div>
+      <div id="spor-listesi" class="kart-izgara"></div>
+
+      <div class="kart" style="margin-top: 20px;">
+  <h3>Haftalık Kas Dengesi Analizi</h3>
+  <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+  <button type="button" id="analiz-haftalik-btn" class="bolge-btn aktif">Haftalık Plan</button>
+  <button type="button" id="analiz-aylik-btn" class="bolge-btn">Aylık Gerçekleşen</button>
+</div>
+  <canvas id="kas-dengesi-grafik" style="max-height: 300px;"></canvas>
+  <p id="kas-dengesi-yorum" style="margin-top: 12px; color: #94a3b8; font-size: 0.92rem;"></p>
+</div>
+
+    </section>
+
+
+    <section id="diyet" class="panel">
+      <h2>Günlük Diyet Listem</h2>
+      <div id="diyet-listesi" class="kart-izgara"></div>
+    </section>
+
+    <section id="tarifler" class="panel">
+      <h2>Sağlıklı Tariflerim</h2>
+
+      <!-- YENİ: Site İçinden Tarif Ekleme Formu -->
+      <form id="tarif-formu" class="tarif-form">
+        <input type="text" id="tarif-isim" placeholder="Tarif adı (ör: Yulaf lapası)" required />
+        <input type="text" id="tarif-sure" placeholder="Süre (ör: 10 dk)" required />
+        <input type="text" id="tarif-malzeme" placeholder="Malzemeler (virgülle ayır: muz, yulaf, süt)" required />
+        <input type="text" id="tarif-protein" placeholder="Protein (isteğe bağlı, ör: 25 gr)" />
+        <textarea id="tarif-yapilis" rows="2" placeholder="Yapılışı..." required></textarea>
+        <button type="submit" class="ekle-btn">+ Yeni Tarif Ekle</button>
+      </form>
+
+      <div id="tarif-listesi" class="kart-izgara"></div>
+    </section>
+   <section id="gelisim" class="panel">
+   <h2>Haftalık Gelişim Takibim</h2>
+
+   <form id="gelisim-formu" class="tarif-form">
+   <input type="file" id="gelisim-foto" accept="image/*" required />
+   <input type="text" id="gelisim-kilo" placeholder="kilo 82.5 kg"
+   <input type="text" id="gelisim-not" placeholder="Not 1.hafta başlangıc" required/>
+   <button type="submit" class="ekle-btn">+ Gelişim fotoğrafı ekle</button>
+   </form>
+   
+  <div class="grafik-kutu">
+    <canvas id="kilo-grafigi"></canvas>
+  </div> 
+
+
+   <div id="gelisim-listesi" class="kart-izgara"></div>
+   </section>
+
+   
+   <section id="ai-koc" class="panel">
+      <h2>Kişisel AI Koç & Tarif Asistanı</h2>
+
+      <!-- Tek seferlik API Anahtarı Kayıt Kutusu -->
+      <div class="tarif-form">
+        <input type="password" id="ai-anahtar" placeholder="Gemini API Anahtarını buraya yapıştır" />
+        <button type="button" id="anahtar-kaydet-btn" class="kucuk-btn">Anahtarı Kaydet</button>
+      </div>
+
+      <!-- Yapay Zekaya Soru ve Fotoğraf Gönderme Formu -->
+      <form id="ai-formu" class="tarif-form">
+        <div class="foto-secim-kutu">
+          <small>1. Fotoğraf (Önce)</small>
+          <input type="file" id="ai-foto" accept="image/*" />
+          <img id="ai-onizleme-1" class="onizleme-img" alt="1. Önizleme" />
+        </div>
+
+        <div class="foto-secim-kutu">
+          <small>2. Fotoğraf (Sonra)</small>
+          <input type="file" id="ai-foto-2" accept="image/*" />
+          <img id="ai-onizleme-2" class="onizleme-img" alt="2. Önizleme" />
+        </div>
+        <textarea id="ai-soru" rows="3" placeholder="Sorunu yaz veya 2 fotoğraf seçip alttaki Karşılaştır butonuna bas..."></textarea>
+        <button type="submit" class="ekle-btn">Yapay Zekaya Sor</button>
+        <button type="button" id="ai-kiyasla-btn" class="kucuk-btn" style="grid-column: 1 / -1;">İki Fotoğrafı Karşılaştır</button>
+      </form>
+
+      <!-- Cevabın Görüneceği Kutu -->
+      <div id="ai-cevap" class="ai-cevap">soru sorsana yavrum.</div>
+    </section>
+    
+      <section id="hareketler" class="panel">
+      <h2>Hareket Rehberi & Kas Haritası</h2>
+
+      <div id="kas-filtreleri" class="filtre-bar">
+        <button class="filtre-btn aktif" data-kas="Tümü">Tümü</button>
+        <button class="filtre-btn" data-kas="Göğüs">Göğüs</button>
+        <button class="filtre-btn" data-kas="Sırt">Sırt</button>
+        <button class="filtre-btn" data-kas="Omuz">Omuz</button>
+        <button class="filtre-btn" data-kas="Ön Kol">Ön Kol</button>
+        <button class="filtre-btn" data-kas="Arka Kol">Arka Kol</button>
+        <button class="filtre-btn" data-kas="Bacak">Bacak</button>
+        <button class="filtre-btn" data-kas="Karın">Karin</button>
+        <button id="yurt-filtre-btn" class="filtre-btn">Sadece ekipmansiz (yurt)</button>
+      </div>
+
+      <div class="hareket-rehber-izgara">
+        <div id="hareket-secim-listesi" class="hareket-liste"></div>
+        <div id="hareket-detay" class="kart"></div>
+      </div>
+    </section>
+
+  </main>
+ 
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+ <div class="kart" style="max-width: 1100px; margin: 24px auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;">
+  <div>
+    <strong>Veri Yedekleme</strong>
+    <p style="margin: 4px 0 0; font-size: 0.85rem; color: #94a3b8;">Tüm kayıtlarını cihazına yedekle veya başka cihazdan geri yükle.</p>
+  </div>
+  <div style="display: flex; gap: 10px; align-items: center;">
+    <button type="button" id="yedek-indir-btn" class="bolge-btn aktif">Yedek İndir (.json)</button>
+    <label for="yedek-yukle-input" class="bolge-btn" style="cursor: pointer; margin: 0;">Yedek Yükle</label>
+    <input type="file" id="yedek-yukle-input" accept=".json" style="display: none;">
+  </div>
+</div>
+
+  <script src="app.js"></script>
+</body>
+</html>
