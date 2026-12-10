@@ -180,6 +180,44 @@
   </div>
 </div>
 
+  <div id="antrenman-modali" class="antrenman-modal-kaplama" style="display: none;">
+  <div class="antrenman-modal-kutu">
+    <div class="modal-ust-bar">
+      <div>
+        <span id="modal-gun-adi" style="color: #10b981; font-weight: bold;">Salı</span>
+        <span id="modal-toplam-sure" style="margin-left: 10px; color: #94a3b8; font-size: 0.9rem;">00:00</span>
+      </div>
+      <button type="button" id="modal-kapat-btn" class="kucuk-btn" style="background: rgba(239,68,68,0.2); color: #f87171;">Çıkış</button>
+    </div>
+
+    <p id="modal-ilerleme" style="color: #94a3b8; font-size: 0.85rem; margin: 12px 0 4px;">Hareket 1 / 4</p>
+    <h2 id="modal-hareket-adi" style="margin: 0 0 12px; color: #f8fafc;">Hareket Adı</h2>
+
+    <div class="modal-kilo-alani">
+      <label style="font-size: 0.85rem; color: #cbd5e1;">Bu setteki kilo / tekrar:</label>
+      <input type="text" id="modal-agirlik-input" class="agirlik-input" placeholder="Ör. 60 kg x 8" style="margin-top: 6px;">
+      <div id="modal-1rm-kutu" style="margin-top: 6px;"></div>
+    </div>
+
+    <div class="modal-dinlenme-kutu">
+      
+   <div class="modal-dinlenme-kutu">
+      <div id="modal-dinlenme-gosterge" style="font-size: 2rem; font-weight: bold; color: #10b981;">Hazır</div>
+      <p id="modal-dinlenme-neden" style="font-size: 0.8rem; color: #94a3b8; margin: 4px 0 10px;">Önerilen süre hesaplanıyor...</p>
+      <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
+        <button type="button" id="modal-akilli-dinlen-btn" class="kucuk-btn">Seti Bitir (90 sn)</button>
+        <button type="button" id="modal-set-bitir-60" class="kucuk-btn" style="background: rgba(148,163,184,0.2); color: #e2e8f0;">60 sn</button>
+        <button type="button" id="modal-set-bitir-120" class="kucuk-btn" style="background: rgba(148,163,184,0.2); color: #e2e8f0;">120 sn</button>
+      </div>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; gap: 10px; margin-top: 18px;">
+      <button type="button" id="modal-onceki-btn" class="bolge-btn" style="flex: 1;">← Önceki</button>
+      <button type="button" id="modal-sonraki-btn" class="bolge-btn aktif" style="flex: 2;">Sonraki Hareket →</button>
+    </div>
+  </div>
+</div>
+
   <script src="app.js"></script>
 </body>
 </html>

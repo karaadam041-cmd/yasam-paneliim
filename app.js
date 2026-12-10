@@ -171,6 +171,16 @@ function sporlariCiz() {
     });
     kart.appendChild(liste);
 
+    const baslatBtn = document.createElement("button");
+baslatBtn.type = "button";
+baslatBtn.textContent = "▶️ Antrenmanı Başlat";
+baslatBtn.className = "kucuk-btn";
+baslatBtn.style.cssText = "width: 100%; margin-bottom: 8px; background: rgba(59, 130, 246, 0.2); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.4);";
+baslatBtn.addEventListener("click", () => {
+  antrenmaniBaslat(item);
+});
+kart.appendChild(baslatBtn);
+
     const btn = document.createElement("button");
     btn.className = "tik-btn";
     btn.textContent = yapildiMi ? "✓ Tamamlandı" : "Tamamla";
@@ -1527,5 +1537,175 @@ if (yedekYukleInput) {
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("service-worker.js").catch(function (hata) {
     console.log("Service Worker kaydı:", hata);
+  });
+}
+
+let onerilenDinlenmeSaniye = 90;
+
+function akilliDinlenmeBul(hareketAdi) {
+  const ad = hareketAdi.toLowerCase();
+  if (
+    ad.indexOf("squat") !== -1 ||
+    ad.indexOf("leg press") !== -1 ||
+    ad.indexOf("pulldown") !== -1 ||
+    ad.indexOf("pull") !== -1 ||
+    ad.indexOf("barfiks") !== -1 ||
+    ad.indexOf("row") !== -1 ||
+    ad.indexOf("ağır") !== -1
+  ) {
+    return { saniye: 150, neden: "Büyük Kas / Ağır Set (Önerilen: 2.5 dk)" };
+  }
+  if (
+    ad.indexOf("şınav") !== -1 ||
+    ad.indexOf("push") !== -1 ||
+    ad.indexOf("dips") !== -1 ||
+    ad.indexOf("omuz") !== -1 ||
+    ad.indexOf("göğüs") !== -1
+  ) {
+    return { saniye: 90, neden: "Orta Kas / İtme Hareketi (Önerilen: 1.5 dk)" };
+  }
+  return { saniye: 60, neden: "İzole / Küçük Kas & Core (Önerilen: 1 dk)" };
+}
+
+// 15. CANLI ANTRENMAN MODU (GUIDED PLAYER)
+let modalGunVerisi = null;
+let modalHareketler = [];
+let modalSira = 0;
+let modalSureSayac = null;
+let modalGecenSaniye = 0;
+let modalDinlenmeSayac = null;
+let modalKalanDinlenme = 0;
+
+function sureFormatla(sn) {
+  const dk = String(Math.floor(sn / 60)).padStart(2, "0");
+  const kal = String(sn % 60).padStart(2, "0");
+  return dk + ":" + kal;
+}
+
+function modalHareketiGoster() {
+
+  const hareketAdi = modalHareketler[modalSira];
+  document.getElementById("modal-ilerleme").textContent =
+    "Hareket " + (modalSira + 1) + " / " + modalHareketler.length;
+  document.getElementById("modal-hareket-adi").textContent = hareketAdi;
+
+  const dinlenmeBilgisi = akilliDinlenmeBul(hareketAdi);
+  onerilenDinlenmeSaniye = dinlenmeBilgisi.saniye;
+  document.getElementById("modal-dinlenme-neden").textContent = dinlenmeBilgisi.neden;
+  document.getElementById("modal-akilli-dinlen-btn").textContent =
+    "Seti Bitir (" + onerilenDinlenmeSaniye + " sn)";
+
+  const anahtar = modalGunVerisi.gun + "-" + modalSira;
+  const input = document.getElementById("modal-agirlik-input");
+  input.value = agirlikKayitlari[anahtar] || "";
+  document.getElementById("modal-1rm-kutu").innerHTML = hesapla1RmBilgisi(input.value);
+
+  document.getElementById("modal-onceki-btn").disabled = modalSira === 0;
+  document.getElementById("modal-sonraki-btn").textContent =
+    modalSira === modalHareketler.length - 1 ? "Antrenmanı Bitir" : "Sonraki Hareket →";
+}
+
+function modalDinlenmeBaslat(saniye) {
+  clearInterval(modalDinlenmeSayac);
+  modalKalanDinlenme = saniye;
+  const gosterge = document.getElementById("modal-dinlenme-gosterge");
+  gosterge.textContent = modalKalanDinlenme + " sn";
+
+  modalDinlenmeSayac = setInterval(function () {
+    modalKalanDinlenme -= 1;
+    if (modalKalanDinlenme <= 0) {
+      clearInterval(modalDinlenmeSayac);
+      gosterge.textContent = "Süre Doldu!";
+      if (typeof bipSesiCal === "function") bipSesiCal();
+      if (typeof sesliKonus === "function") {
+        sesliKonus("Dinlenme bitti, sıradaki sete geçebilirsin.");
+      }
+    } else {
+      gosterge.textContent = modalKalanDinlenme + " sn";
+    }
+  }, 1000);
+}
+
+function antrenmaniBaslat(gunVerisi) {
+  const ekstra = (JSON.parse(localStorage.getItem("eklenenHareketler") || "{}"))[gunVerisi.gun] || [];
+  modalGunVerisi = gunVerisi;
+  modalHareketler = (gunVerisi.hareketler || []).concat(ekstra);
+  if (modalHareketler.length === 0) return;
+
+  modalSira = 0;
+  modalGecenSaniye = 0;
+  document.getElementById("modal-gun-adi").textContent = gunVerisi.gun + " • " + gunVerisi.baslik;
+  document.getElementById("modal-toplam-sure").textContent = "00:00";
+  document.getElementById("modal-dinlenme-gosterge").textContent = "Hazır";
+  document.getElementById("antrenman-modali").style.display = "flex";
+
+  clearInterval(modalSureSayac);
+  modalSureSayac = setInterval(function () {
+    modalGecenSaniye += 1;
+    document.getElementById("modal-toplam-sure").textContent = sureFormatla(modalGecenSaniye);
+  }, 1000);
+
+  modalHareketiGoster();
+}
+
+function antrenmanModaliniKapat() {
+  clearInterval(modalSureSayac);
+  clearInterval(modalDinlenmeSayac);
+  document.getElementById("antrenman-modali").style.display = "none";
+}
+
+const modalAgirlikInput = document.getElementById("modal-agirlik-input");
+if (modalAgirlikInput) {
+  modalAgirlikInput.addEventListener("input", function () {
+    if (!modalGunVerisi) return;
+    const anahtar = modalGunVerisi.gun + "-" + modalSira;
+    agirlikKayitlari[anahtar] = modalAgirlikInput.value;
+    localStorage.setItem("agirlikKayitlari", JSON.stringify(agirlikKayitlari));
+    document.getElementById("modal-1rm-kutu").innerHTML = hesapla1RmBilgisi(modalAgirlikInput.value);
+  });
+}
+
+const modalKapatBtn = document.getElementById("modal-kapat-btn");
+if (modalKapatBtn) {
+  modalKapatBtn.addEventListener("click", function () {
+    antrenmanModaliniKapat();
+    sporlariCiz();
+  });
+}
+const modalAkilliBtn = document.getElementById("modal-akilli-dinlen-btn");
+const modal60 = document.getElementById("modal-set-bitir-60");
+const modal120 = document.getElementById("modal-set-bitir-120");
+if (modalAkilliBtn) modalAkilliBtn.addEventListener("click", function () { modalDinlenmeBaslat(onerilenDinlenmeSaniye); });
+if (modal60) modal60.addEventListener("click", function () { modalDinlenmeBaslat(60); });
+if (modal120) modal120.addEventListener("click", function () { modalDinlenmeBaslat(120); });
+
+const modalOnceki = document.getElementById("modal-onceki-btn");
+const modalSonraki = document.getElementById("modal-sonraki-btn");
+if (modalOnceki) {
+  modalOnceki.addEventListener("click", function () {
+    if (modalSira > 0) {
+      modalSira -= 1;
+      modalHareketiGoster();
+    }
+  });
+}
+if (modalSonraki) {
+  modalSonraki.addEventListener("click", function () {
+    if (modalSira < modalHareketler.length - 1) {
+      modalSira += 1;
+      modalHareketiGoster();
+    } else {
+      const bitenSure = sureFormatla(modalGecenSaniye);
+      const tamamlanan = JSON.parse(localStorage.getItem("tamamlananSporlar") || "{}");
+      if (Array.isArray(tamamlanan)) {
+        if (tamamlanan.indexOf(modalGunVerisi.gun) === -1) tamamlanan.push(modalGunVerisi.gun);
+      } else {
+        tamamlanan[modalGunVerisi.gun] = true;
+      }
+      localStorage.setItem("tamamlananSporlar", JSON.stringify(tamamlanan));
+      antrenmanModaliniKapat();
+      sporlariCiz();
+      alert("Tebrikler! " + modalGunVerisi.gun + " antrenmanını " + bitenSure + " sürede tamamladın!");
+    }
   });
 }
