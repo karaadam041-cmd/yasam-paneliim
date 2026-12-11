@@ -1,4 +1,4 @@
-const ONBELLEK_ADI = "yasam-panelim-v1";
+const ONBELLEK_ADI = "yasam-panelim-v2";
 const DOSYALAR = [
   "./",
   "./index.html",
@@ -20,7 +20,7 @@ self.addEventListener("fetch", function (olay) {
   if (olay.request.method !== "GET") return;
 
   olay.respondWith(
-    fetch(olay.request)
+    fetch(olay.request, { cache: "no-store" })
       .then(function (yanit) {
         const kopya = yanit.clone();
         caches.open(ONBELLEK_ADI).then(function (onbellek) {

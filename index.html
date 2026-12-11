@@ -75,6 +75,38 @@
 
     <section id="diyet" class="panel">
       <h2>Günlük Diyet Listem</h2>
+
+      <div class="kart" style="margin-bottom: 20px;">
+  <h3>Kişisel Protein & Makro Hedefim</h3>
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-top: 10px;">
+    <input type="number" id="hedef-kilo" class="agirlik-input" placeholder="Kilo (kg)">
+    <input type="number" id="hedef-boy" class="agirlik-input" placeholder="Boy (cm)">
+    <input type="number" id="hedef-yas" class="agirlik-input" placeholder="Yaş">
+    <select id="hedef-amac" class="agirlik-input">
+      <option value="al">Temiz Kilo Alma</option>
+      <option value="koru">Kiloyu Koruma</option>
+      <option value="ver">Yağ Yakma</option>
+    </select>
+  </div>
+  <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px;">
+    <button type="button" id="makro-hesapla-btn" class="bolge-btn aktif">Hedefimi Hesapla & Kaydet</button>
+    <button type="button" id="ai-beslenme-rehber-btn" class="bolge-btn">AI'dan Beslenme Rehberi Al</button>
+  </div>
+  <div id="makro-ozet-cubuklar" style="margin-top: 14px; font-size: 0.9rem; color: #e2e8f0;"></div>
+  <div id="ai-beslenme-tavsiye" style="margin-top: 10px; font-size: 0.88rem; color: #94a3b8; white-space: pre-wrap;"></div>
+
+  <hr style="border-color: #334155; margin: 16px 0;">
+  <h4 style="margin: 0 0 8px; color: #f1f5f9;">Öğün Ekle (Yaz veya Fotoğraf At)</h4>
+  <input type="text" id="ogun-yazi-input" class="agirlik-input" placeholder="Ör. Yurtta 1 tabak tavuk sote, pilav ve ayran yedim">
+  <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px;">
+    <input type="file" id="ogun-foto-input" accept="image/*" style="font-size: 0.8rem; color: #cbd5e1;">
+    <button type="button" id="ogun-ekle-btn" class="bolge-btn aktif">AI ile Analiz Et & Kaydet</button>
+  </div>
+  <div id="ogun-ai-tavsiye" style="margin-top: 10px; font-size: 0.88rem; color: #38bdf8;"></div>
+  <ul id="bugunku-ogunler-listesi" style="margin-top: 10px; padding-left: 18px; font-size: 0.85rem; color: #cbd5e1;"></ul>
+
+</div>
+
       <div id="diyet-listesi" class="kart-izgara"></div>
     </section>
 

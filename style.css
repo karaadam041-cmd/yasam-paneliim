@@ -500,3 +500,27 @@ foto-secim-kutu {
   padding: 14px;
   text-align: center;
 }
+#modal-onceki-btn {
+  background: rgba(148, 163, 184, 0.15);
+  color: #e2e8f0;
+  border: 1px solid #475569;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#modal-onceki-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+#modal-sonraki-btn {
+  background: #10b981;
+  color: #022c22;
+  border: none;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}

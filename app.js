@@ -1709,3 +1709,254 @@ if (modalSonraki) {
     }
   });
 }
+// 16. KİŞİSEL MAKRO HEDEFİ & GÜNLÜK TAKİP (1. AŞAMA)
+const makroBugun = new Date().toLocaleDateString("tr-TR");
+if (localStorage.getItem("sonMakroTarihi") !== makroBugun) {
+  localStorage.setItem("gunlukMakrolar", JSON.stringify({ kalori: 0, protein: 0, karb: 0, yag: 0, ogunler: [] }));
+  localStorage.setItem("sonMakroTarihi", makroBugun);
+}
+
+function makroCubuklariCiz() {
+  const kutu = document.getElementById("makro-ozet-cubuklar");
+  if (!kutu) return;
+
+  const hedef = JSON.parse(localStorage.getItem("makroHedefleri") || "null");
+  const bugun = JSON.parse(localStorage.getItem("gunlukMakrolar") || '{"kalori":0,"protein":0,"karb":0,"yag":0,"ogunler":[]}');
+
+  if (!hedef) {
+    kutu.innerHTML = '<span style="color: #94a3b8;">Yukarıdan kilo, boy ve yaşını girip hedefini hesapla.</span>';
+    return;
+  }
+
+  function satirOlustur(baslik, alinan, toplam, birim, renk) {
+    const yuzde = Math.min(100, Math.round((alinan / toplam) * 100));
+    const kalan = Math.max(0, toplam - alinan);
+    return (
+      '<div style="margin-bottom: 8px;">' +
+      '<div style="display:flex; justify-content:space-between; font-size:0.85rem;">' +
+      "<span><strong>" + baslik + ":</strong> " + alinan + " / " + toplam + " " + birim + "</span>" +
+      '<span style="color:#94a3b8;">Kalan: ' + kalan + " " + birim + "</span>" +
+      "</div>" +
+      '<div style="background:#0f172a; height:8px; border-radius:6px; overflow:hidden; margin-top:4px;">' +
+      '<div style="width:' + yuzde + "%; background:" + renk + '; height:100%;"></div>' +
+      "</div>" +
+      "</div>"
+    );
+  }
+
+  kutu.innerHTML =
+    satirOlustur("Kalori", bugun.kalori, hedef.kalori, "kcal", "#38bdf8") +
+    satirOlustur("Protein", bugun.protein, hedef.protein, "g", "#10b981") +
+    satirOlustur("Karbonhidrat", bugun.karb, hedef.karb, "g", "#f59e0b") +
+    satirOlustur("Yağ", bugun.yag, hedef.yag, "g", "#a855f7");
+}
+
+const makroHesaplaBtn = document.getElementById("makro-hesapla-btn");
+if (makroHesaplaBtn) {
+  makroHesaplaBtn.addEventListener("click", function () {
+    const kilo = parseFloat(document.getElementById("hedef-kilo").value);
+    const boy = parseFloat(document.getElementById("hedef-boy").value);
+    const yas = parseFloat(document.getElementById("hedef-yas").value);
+    const amac = document.getElementById("hedef-amac").value;
+
+    if (!kilo || !boy || !yas) {
+      alert("Lütfen kilo, boy ve yaş bilgilerini gir!");
+      return;
+    }
+
+    const bmr = 10 * kilo + 6.25 * boy - 5 * yas + 5;
+    let kalori = Math.round(bmr * 1.55);
+    if (amac === "al") kalori += 300;
+    if (amac === "ver") kalori -= 400;
+
+    const protein = Math.round(kilo * 1.8);
+    const yag = Math.round(kilo * 0.8);
+    const karb = Math.max(50, Math.round((kalori - (protein * 4 + yag * 9)) / 4));
+
+    const hedefler = { kilo: kilo, boy: boy, yas: yas, amac: amac, kalori: kalori, protein: protein, karb: karb, yag: yag };
+    localStorage.setItem("makroHedefleri", JSON.stringify(hedefler));
+    makroCubuklariCiz();
+  });
+}
+
+const aiBeslenmeBtn = document.getElementById("ai-beslenme-rehber-btn");
+if (aiBeslenmeBtn) {
+  aiBeslenmeBtn.addEventListener("click", async function () {
+    const apiAnahtari = localStorage.getItem("geminiApiAnahtari");
+    const hedef = JSON.parse(localStorage.getItem("makroHedefleri") || "null");
+    const cikti = document.getElementById("ai-beslenme-tavsiye");
+
+    if (!apiAnahtari) {
+      cikti.textContent = "Önce AI Koç sekmesinden Gemini API anahtarını kaydetmelisin.";
+      return;
+    }
+    if (!hedef) {
+      cikti.textContent = "Önce yukarıdan 'Hedefimi Hesapla & Kaydet' butonuna bas.";
+      return;
+    }
+
+    cikti.textContent = "Kişisel beslenme rehberin hazırlanıyor...";
+    const amacMetin = hedef.amac === "al" ? "Temiz kilo alma (lean bulk)" : hedef.amac === "ver" ? "Yağ yakma" : "Kiloyu koruma";
+    const istem =
+      "Kullanıcı bilgileri: " + hedef.kilo + " kg, " + hedef.boy + " cm, " + hedef.yas + " yaş. Hedef: " + amacMetin + ". " +
+      "Günlük hedefler: " + hedef.kalori + " kcal, " + hedef.protein + "g protein, " + hedef.karb + "g karb, " + hedef.yag + "g yağ. " +
+      "Yurtta kalan bir öğrenciye göre temiz beslenmek için nelere dikkat etmeli ve pratik olarak bu proteini nasıl tamamlayabilir? Maddeler halinde kısa ve net anlat.";
+
+    const modeller = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3-flash-preview"];
+    for (let i = 0; i < modeller.length; i++) {
+      try {
+        const yanit = await fetch(
+          "https://generativelanguage.googleapis.com/v1beta/models/" + modeller[i] + ":generateContent?key=" + apiAnahtari,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ contents: [{ parts: [{ text: istem }] }] })
+          }
+        );
+        const veri = await yanit.json();
+        if (veri.candidates && veri.candidates[0]) {
+          cikti.textContent = veri.candidates[0].content.parts[0].text;
+          return;
+        }
+      } catch (e) {}
+    }
+    cikti.textContent = "AI şu an yanıt veremedi, birazdan tekrar dene.";
+  });
+}
+
+makroCubuklariCiz();
+// 17. AI ÖĞÜN ANALİZİ & OTOMATİK MAKRO KAYDI (2. AŞAMA)
+function bugunkuOgunleriCiz() {
+  const liste = document.getElementById("bugunku-ogunler-listesi");
+  if (!liste) return;
+  const bugun = JSON.parse(localStorage.getItem("gunlukMakrolar") || '{"ogunler":[]}');
+  liste.innerHTML = "";
+
+  (bugun.ogunler || []).forEach(function (o, sira) {
+    const li = document.createElement("li");
+    li.style.marginBottom = "4px";
+    li.innerHTML =
+      "<strong>" + o.yemek + "</strong> (" + o.kalori + " kcal, " + o.protein + "g P, " + o.karb + "g K, " + o.yag + "g Y) ";
+
+    const sil = document.createElement("button");
+    sil.type = "button";
+    sil.textContent = "×";
+    sil.style.cssText = "background:none; border:none; color:#f87171; cursor:pointer; font-weight:bold;";
+    sil.addEventListener("click", function () {
+      const guncel = JSON.parse(localStorage.getItem("gunlukMakrolar"));
+      const cikarilan = guncel.ogunler.splice(sira, 1)[0];
+      guncel.kalori = Math.max(0, guncel.kalori - cikarilan.kalori);
+      guncel.protein = Math.max(0, guncel.protein - cikarilan.protein);
+      guncel.karb = Math.max(0, guncel.karb - cikarilan.karb);
+      guncel.yag = Math.max(0, guncel.yag - cikarilan.yag);
+      localStorage.setItem("gunlukMakrolar", JSON.stringify(guncel));
+      makroCubuklariCiz();
+      bugunkuOgunleriCiz();
+    });
+
+    li.appendChild(sil);
+    liste.appendChild(li);
+  });
+}
+
+function dosyayiBase64Yap(dosya) {
+  return new Promise(function (resolve, reject) {
+    const okuyucu = new FileReader();
+    okuyucu.onload = function () {
+      resolve({
+        mimeType: dosya.type || "image/jpeg",
+        data: okuyucu.result.split(",")[1]
+      });
+    };
+    okuyucu.onerror = reject;
+    okuyucu.readAsDataURL(dosya);
+  });
+}
+
+const ogunEkleBtn = document.getElementById("ogun-ekle-btn");
+if (ogunEkleBtn) {
+  ogunEkleBtn.addEventListener("click", async function () {
+    const apiAnahtari = localStorage.getItem("geminiApiAnahtari");
+    const yazi = document.getElementById("ogun-yazi-input").value.trim();
+    const fotoInput = document.getElementById("ogun-foto-input");
+    const fotoDosya = fotoInput.files[0];
+    const cikti = document.getElementById("ogun-ai-tavsiye");
+
+    if (!apiAnahtari) {
+      cikti.textContent = "Önce AI Koç sekmesinden Gemini API anahtarını kaydetmelisin.";
+      return;
+    }
+    if (!yazi && !fotoDosya) {
+      cikti.textContent = "Lütfen ne yediğini yaz veya yemeğin fotoğrafını seç.";
+      return;
+    }
+
+    cikti.textContent = "Öğün analiz ediliyor ve makrolara ekleniyor...";
+
+    const hedef = JSON.parse(localStorage.getItem("makroHedefleri") || '{"kalori":2500,"protein":130,"karb":300,"yag":65}');
+    const bugun = JSON.parse(localStorage.getItem("gunlukMakrolar") || '{"kalori":0,"protein":0,"karb":0,"yag":0,"ogunler":[]}');
+
+    const kalanKalori = Math.max(0, hedef.kalori - bugun.kalori);
+    const kalanProtein = Math.max(0, hedef.protein - bugun.protein);
+
+    const istem =
+      "Kullanıcının yediği öğün: '" + (yazi || "Fotoğraftaki yemek") + "'. " +
+      "Bu öğünün yaklaşık kalori, protein, karbonhidrat ve yağ değerlerini tahmin et. " +
+      "Ayrıca kullanıcının bu öğün ÖNCESİ kalan açığı " + kalanKalori + " kcal ve " + kalanProtein + "g proteindi. " +
+      "Bu öğünü düştükten sonra kalan açığına göre yurtta/evde kolay bulabileceği 1-2 pratik yemek tavsiyesi ver. " +
+      "CEVABI SADECE ŞU JSON FORMATINDA VER, BAŞKA HİÇBİR YAZI EKLEME: " +
+      '{"yemek": "Kısa yemek adı", "kalori": 0, "protein": 0, "karb": 0, "yag": 0, "tavsiye": "Kalan açığa göre öneri"}';
+
+    const parcalar = [{ text: istem }];
+    if (fotoDosya) {
+      const resimVeri = await dosyayiBase64Yap(fotoDosya);
+      parcalar.push({ inlineData: resimVeri });
+    }
+
+    const modeller = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3-flash-preview"];
+    for (let i = 0; i < modeller.length; i++) {
+      try {
+        const yanit = await fetch(
+          "https://generativelanguage.googleapis.com/v1beta/models/" + modeller[i] + ":generateContent?key=" + apiAnahtari,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ contents: [{ parts: parcalar }] })
+          }
+        );
+        const veri = await yanit.json();
+        if (veri.candidates && veri.candidates[0]) {
+          const hamMetin = veri.candidates[0].content.parts[0].text;
+          const eslesme = hamMetin.match(/\{[\s\S]*\}/);
+          if (eslesme) {
+            const sonuc = JSON.parse(eslesme[0]);
+            bugun.kalori += Number(sonuc.kalori) || 0;
+            bugun.protein += Number(sonuc.protein) || 0;
+            bugun.karb += Number(sonuc.karb) || 0;
+            bugun.yag += Number(sonuc.yag) || 0;
+            bugun.ogunler = bugun.ogunler || [];
+            bugun.ogunler.push({
+              yemek: sonuc.yemek || yazi || "Öğün",
+              kalori: Number(sonuc.kalori) || 0,
+              protein: Number(sonuc.protein) || 0,
+              karb: Number(sonuc.karb) || 0,
+              yag: Number(sonuc.yag) || 0
+            });
+
+            localStorage.setItem("gunlukMakrolar", JSON.stringify(bugun));
+            makroCubuklariCiz();
+            bugunkuOgunleriCiz();
+
+            cikti.textContent = "Kaydedildi! " + (sonuc.tavsiye || "");
+            document.getElementById("ogun-yazi-input").value = "";
+            fotoInput.value = "";
+            return;
+          }
+        }
+      } catch (e) {}
+    }
+    cikti.textContent = "Analiz sırasında hata oluştu, birazdan tekrar dene.";
+  });
+}
+
+bugunkuOgunleriCiz();
