@@ -2933,3 +2933,11 @@ if (barkodDurdurBtn) {
     }
   });
 }
+const makroSifirlaBtn = document.getElementById("makro-sifirla-btn");
+if (makroSifirlaBtn) {
+  makroSifirlaBtn.addEventListener("click", function () {
+    localStorage.setItem("gunlukMakrolar", JSON.stringify({ kalori: 0, protein: 0, karb: 0, yag: 0, ogunler: [] }));
+    if (typeof makroCubuklariCiz === "function") makroCubuklariCiz();
+    if (typeof bugunkuOgunleriCiz === "function") bugunkuOgunleriCiz();
+  });
+}
