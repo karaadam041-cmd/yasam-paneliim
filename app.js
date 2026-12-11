@@ -2679,3 +2679,257 @@ function gunlukHatirlatmaKontrol() {
 }
 
 setInterval(gunlukHatirlatmaKontrol, 30 * 60 * 1000);
+// 28. CANLI KAMERA İLE AI TEKRAR SAYACI (MEDIAPIPE POSE)
+let poseNesnesi = null;
+let poseKameraAkisi = null;
+let poseCalisiyor = false;
+let poseTekrar = 0;
+let poseAsama = "yukari";
+
+function aciHesapla(a, b, c) {
+  const radyan = Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(a.y - b.y, a.x - b.x);
+  let aci = Math.abs((radyan * 180.0) / Math.PI);
+  if (aci > 180.0) aci = 360.0 - aci;
+  return Math.round(aci);
+}
+
+function poseKareIsle(sonuclar) {
+  const tuval = document.getElementById("pose-canvas");
+  if (!tuval) return;
+  const ctx = tuval.getContext("2d");
+
+  ctx.save();
+  ctx.clearRect(0, 0, tuval.width, tuval.height);
+  ctx.drawImage(sonuclar.image, 0, 0, tuval.width, tuval.height);
+
+  if (sonuclar.poseLandmarks) {
+    if (typeof window.drawConnectors === "function" && window.POSE_CONNECTIONS) {
+      window.drawConnectors(ctx, sonuclar.poseLandmarks, window.POSE_CONNECTIONS, { color: "#10b981", lineWidth: 3 });
+    }
+    if (typeof window.drawLandmarks === "function") {
+      window.drawLandmarks(ctx, sonuclar.poseLandmarks, { color: "#38bdf8", lineWidth: 2, radius: 3 });
+    }
+
+    const secim = document.getElementById("pose-hareket-sec").value;
+    const noktalar = sonuclar.poseLandmarks;
+    let aci = 0;
+
+    if (secim === "sinav") {
+      aci = aciHesapla(noktalar[11], noktalar[13], noktalar[15]);
+      if (aci < 95) poseAsama = "asagi";
+      if (aci > 155 && poseAsama === "asagi") {
+        poseAsama = "yukari";
+        poseTekrar += 1;
+        if (typeof sesliKonus === "function") sesliKonus(String(poseTekrar));
+      }
+    } else if (secim === "curl") {
+      aci = aciHesapla(noktalar[11], noktalar[13], noktalar[15]);
+      if (aci > 145) poseAsama = "asagi";
+      if (aci < 50 && poseAsama === "asagi") {
+        poseAsama = "yukari";
+        poseTekrar += 1;
+        if (typeof sesliKonus === "function") sesliKonus(String(poseTekrar));
+      }
+    } else if (secim === "press") {
+      aci = aciHesapla(noktalar[11], noktalar[13], noktalar[15]);
+      if (aci < 85) poseAsama = "asagi";
+      if (aci > 155 && poseAsama === "asagi") {
+        poseAsama = "yukari";
+        poseTekrar += 1;
+        if (typeof sesliKonus === "function") sesliKonus(String(poseTekrar));
+      }
+    } else {
+      aci = aciHesapla(noktalar[23], noktalar[25], noktalar[27]);
+      if (aci < 100) poseAsama = "asagi";
+      if (aci > 160 && poseAsama === "asagi") {
+        poseAsama = "yukari";
+        poseTekrar += 1;
+        if (typeof sesliKonus === "function") sesliKonus(String(poseTekrar));
+      }
+    }
+    
+    document.getElementById("pose-tekrar-sayi").textContent = poseTekrar;
+    document.getElementById("pose-aci-deger").textContent = aci + "°";
+    document.getElementById("pose-durum-yazi").textContent = poseAsama === "asagi" ? "İniş algılandı!" : "Yukarı pozisyon";
+  }
+
+  ctx.restore();
+}
+
+const poseBaslatBtn = document.getElementById("pose-baslat-btn");
+const poseDurdurBtn = document.getElementById("pose-durdur-btn");
+
+if (poseBaslatBtn) {
+  poseBaslatBtn.addEventListener("click", async function () {
+    if (typeof window.Pose === "undefined") {
+      alert("MediaPipe kütüphanesi henüz yüklenmedi, internet bağlantını kontrol et.");
+      return;
+    }
+
+    const video = document.getElementById("pose-video");
+    const durum = document.getElementById("pose-durum-yazi");
+    poseTekrar = 0;
+    poseAsama = "yukari";
+    document.getElementById("pose-tekrar-sayi").textContent = "0";
+    durum.textContent = "Kamera ve model başlatılıyor...";
+
+    if (!poseNesnesi) {
+      poseNesnesi = new window.Pose({
+        locateFile: function (dosya) {
+          return "https://cdn.jsdelivr.net/npm/@mediapipe/pose/" + dosya;
+        }
+      });
+      poseNesnesi.setOptions({
+        modelComplexity: 0,
+        smoothLandmarks: true,
+        minDetectionConfidence: 0.5,
+        minTrackingConfidence: 0.5
+      });
+      poseNesnesi.onResults(poseKareIsle);
+    }
+
+    try {
+      poseKameraAkisi = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+      video.srcObject = poseKameraAkisi;
+      await video.play();
+      poseCalisiyor = true;
+      durum.textContent = "Aktif! Hareket edebilirsin.";
+
+      async function kareGonder() {
+        if (!poseCalisiyor) return;
+        if (video.readyState >= 2) {
+          await poseNesnesi.send({ image: video });
+        }
+        requestAnimationFrame(kareGonder);
+      }
+      kareGonder();
+    } catch (hata) {
+      durum.textContent = "Kamera açılamadı: " + hata.message;
+    }
+  });
+}
+
+if (poseDurdurBtn) {
+  poseDurdurBtn.addEventListener("click", function () {
+    poseCalisiyor = false;
+    if (poseKameraAkisi) {
+      poseKameraAkisi.getTracks().forEach(function (t) { t.stop(); });
+      poseKameraAkisi = null;
+    }
+    document.getElementById("pose-durum-yazi").textContent = "Durduruldu.";
+  });
+}
+// 29. KAMERA İLE MARKET BARKOD OKUYUCU (OPEN FOOD FACTS API)
+let barkodTarayici = null;
+
+async function barkodUrunGetir(kod) {
+  const sonucKutu = document.getElementById("barkod-sonuc-kutu");
+  if (!kod || !sonucKutu) return;
+
+  sonucKutu.textContent = "Ürün veritabanında aranıyor (" + kod + ")...";
+
+  try {
+    const yanit = await fetch("https://world.openfoodfacts.org/api/v2/product/" + encodeURIComponent(kod.trim()) + ".json");
+    const veri = await yanit.json();
+
+    if (veri.status !== 1 || !veri.product) {
+      sonucKutu.textContent = "Bu barkod veritabanında bulunamadı. Fotoğraf/yazı ile öğün eklemeyi kullanabilirsin.";
+      return;
+    }
+
+    const urun = veri.product;
+    const besin = urun.nutriments || {};
+    const ad = urun.product_name || urun.brands || "Bilinmeyen Ürün";
+    const kcal100 = Math.round(Number(besin["energy-kcal_100g"] || 0));
+    const pro100 = Math.round(Number(besin["proteins_100g"] || 0) * 10) / 10;
+    const karb100 = Math.round(Number(besin["carbohydrates_100g"] || 0) * 10) / 10;
+    const yag100 = Math.round(Number(besin["fat_100g"] || 0) * 10) / 10;
+
+    sonucKutu.innerHTML =
+      '<div style="background: rgba(15,23,42,0.6); padding: 12px; border-radius: 10px; border: 1px solid #334155;">' +
+      '<strong style="color:#10b981;">' + ad + "</strong>" +
+      '<p style="margin:6px 0; font-size:0.85rem; color:#94a3b8;">100g Değerleri: ' +
+      kcal100 + " kcal • " + pro100 + "g Protein • " + karb100 + "g Karb • " + yag100 + "g Yağ</p>" +
+      '<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px;">' +
+      '<input type="number" id="barkod-gramaj-input" class="agirlik-input" value="100" style="max-width:100px;">' +
+      '<span style="font-size:0.85rem;">gram yedim</span>' +
+      '<button type="button" id="barkod-makro-ekle-btn" class="kucuk-btn">Makrolarıma Ekle</button>' +
+      "</div>" +
+      "</div>";
+
+    document.getElementById("barkod-makro-ekle-btn").addEventListener("click", function () {
+      const gram = parseFloat(document.getElementById("barkod-gramaj-input").value) || 100;
+      const carpan = gram / 100;
+      const bugun = JSON.parse(localStorage.getItem("gunlukMakrolar") || '{"kalori":0,"protein":0,"karb":0,"yag":0,"ogunler":[]}');
+
+      const ekKalori = Math.round(kcal100 * carpan);
+      const ekPro = Math.round(pro100 * carpan);
+      const ekKarb = Math.round(karb100 * carpan);
+      const ekYag = Math.round(yag100 * carpan);
+
+      bugun.kalori += ekKalori;
+      bugun.protein += ekPro;
+      bugun.karb += ekKarb;
+      bugun.yag += ekYag;
+      bugun.ogunler = bugun.ogunler || [];
+      bugun.ogunler.push({
+        yemek: ad + " (" + gram + "g)",
+        kalori: ekKalori,
+        protein: ekPro,
+        karb: ekKarb,
+        yag: ekYag
+      });
+
+      localStorage.setItem("gunlukMakrolar", JSON.stringify(bugun));
+      if (typeof makroCubuklariCiz === "function") makroCubuklariCiz();
+      if (typeof bugunkuOgunleriCiz === "function") bugunkuOgunleriCiz();
+      this.textContent = "Eklendi ✓";
+      this.disabled = true;
+    });
+  } catch (hata) {
+    sonucKutu.textContent = "Bağlantı hatası oluştu: " + hata.message;
+  }
+}
+
+const barkodKameraBtn = document.getElementById("barkod-kamera-btn");
+const barkodDurdurBtn = document.getElementById("barkod-durdur-btn");
+const barkodAraBtn = document.getElementById("barkod-ara-btn");
+
+if (barkodAraBtn) {
+  barkodAraBtn.addEventListener("click", function () {
+    const kod = document.getElementById("barkod-manuel-input").value;
+    barkodUrunGetir(kod);
+  });
+}
+
+if (barkodKameraBtn) {
+  barkodKameraBtn.addEventListener("click", function () {
+    if (typeof window.Html5Qrcode === "undefined") {
+      alert("Barkod kütüphanesi henüz yüklenmedi.");
+      return;
+    }
+    if (!barkodTarayici) {
+      barkodTarayici = new window.Html5Qrcode("barkod-okuyucu-alan");
+    }
+    barkodTarayici.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: { width: 250, height: 150 } },
+      function (okunanKod) {
+        document.getElementById("barkod-manuel-input").value = okunanKod;
+        barkodTarayici.stop().catch(function () {});
+        barkodUrunGetir(okunanKod);
+      },
+      function () {}
+    ).catch(function (hata) {
+      document.getElementById("barkod-sonuc-kutu").textContent = "Kamera açılamadı: " + hata;
+    });
+  });
+}
+
+if (barkodDurdurBtn) {
+  barkodDurdurBtn.addEventListener("click", function () {
+    if (barkodTarayici) {
+      barkodTarayici.stop().catch(function () {});
+    }
+  });
+}

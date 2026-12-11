@@ -122,6 +122,20 @@
 
 <div class="kart" style="margin-bottom: 20px;">
   <h3>Akıllı Haftalık Market Listesi</h3>
+
+<div class="kart" style="margin-bottom: 20px;">
+  <h3>Market Barkod Okuyucu</h3>
+  <p style="font-size: 0.85rem; color: #94a3b8; margin: 4px 0 10px;">Ürünün barkodunu kameraya okut veya numarasını yaz; gerçek etiket değerini makrolarına ekleyelim.</p>
+  <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+    <button type="button" id="barkod-kamera-btn" class="bolge-btn aktif">Kamerayı Aç</button>
+    <button type="button" id="barkod-durdur-btn" class="bolge-btn">Kapat</button>
+    <input type="text" id="barkod-manuel-input" class="agirlik-input" placeholder="Veya barkod yaz (ör. 3017620422003)" style="max-width: 230px;">
+    <button type="button" id="barkod-ara-btn" class="kucuk-btn">Ürünü Bul</button>
+  </div>
+  <div id="barkod-okuyucu-alan" style="max-width: 340px; margin-top: 10px;"></div>
+  <div id="barkod-sonuc-kutu" style="margin-top: 12px; font-size: 0.9rem; color: #e2e8f0;"></div>
+</div>
+
   <p style="font-size: 0.85rem; color: #94a3b8; margin: 4px 0 10px;">Hedeflerine ve yurt imkanlarına göre haftalık alışveriş listesi çıkar.</p>
   <div style="display: flex; gap: 8px; flex-wrap: wrap;">
     <button type="button" id="market-olustur-btn" class="bolge-btn aktif">Makroma Göre Liste Oluştur</button>
@@ -237,6 +251,29 @@
 
       <div class="kart" style="margin-top: 20px;">
   <h3>AI Form & Duruş Kontrolü</h3>
+
+   <div class="kart" style="margin-top: 20px;">
+  <h3>Canlı Kamera ile AI Tekrar Sayacı</h3>
+  <p style="font-size: 0.85rem; color: #94a3b8; margin: 4px 0 10px;">Kamerayı yan açına koy; yapay zeka eklemlerini takip edip tekrarlarını kendi saysın.</p>
+  <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px;">
+    <select id="pose-hareket-sec" class="agirlik-input" style="max-width: 160px;">
+      <option value="curl">Biceps Curl</option>
+        <option value="press">Omuz Press</option>
+      <option value="squat">Squat</option>
+      <option value="sinav">Şınav</option>
+    </select>
+    <button type="button" id="pose-baslat-btn" class="bolge-btn aktif">Kamerayı Başlat</button>
+    <button type="button" id="pose-durdur-btn" class="bolge-btn">Durdur</button>
+  </div>
+  <div style="display: flex; gap: 16px; margin-bottom: 10px; font-size: 1rem;">
+    <span>Tekrar: <strong id="pose-tekrar-sayi" style="color: #10b981; font-size: 1.3rem;">0</strong></span>
+    <span>Açı: <strong id="pose-aci-deger" style="color: #38bdf8;">--°</strong></span>
+    <span id="pose-durum-yazi" style="color: #94a3b8;">Hazır</span>
+  </div>
+  <video id="pose-video" playsinline style="display: none;"></video>
+  <canvas id="pose-canvas" width="480" height="360" style="width: 100%; max-width: 480px; border-radius: 12px; background: #020617; border: 1px solid #334155;"></canvas>
+</div>
+
   <p style="font-size: 0.85rem; color: #94a3b8; margin: 4px 0 10px;">Yaptığın hareketin yan açıdan fotoğrafını yükle; duruşunu ve eklem açılarını analiz edeyim.</p>
   <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
     <select id="form-hareket-sec" class="agirlik-input" style="max-width: 220px;">
@@ -319,7 +356,13 @@
 </div>
 
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
+   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
 
   <script src="app.js"></script>
+
 </body>
 </html>
