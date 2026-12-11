@@ -61,7 +61,14 @@
       <div id="spor-listesi" class="kart-izgara"></div>
 
       <div class="kart" style="margin-top: 20px;">
-  <h3>Haftalık Kas Dengesi Analizi</h3>
+
+    <div class="kart" style="margin-top: 20px;">
+  <h3>Toparlanma & Deload Analizi</h3>
+  <div id="deload-skor-alani" style="margin: 10px 0; font-size: 0.9rem; color: #e2e8f0;"></div>
+  <button type="button" id="deload-mod-btn" class="bolge-btn">Deload Modunu Aç</button>
+</div>
+
+  <h3>Haftalik Kas Dengesi Analizi</h3>
   <div style="display: flex; gap: 8px; margin-bottom: 12px;">
   <button type="button" id="analiz-haftalik-btn" class="bolge-btn aktif">Haftalık Plan</button>
   <button type="button" id="analiz-aylik-btn" class="bolge-btn">Aylık Gerçekleşen</button>
@@ -260,6 +267,8 @@
   </div>
   <div style="display: flex; gap: 10px; align-items: center;">
     <button type="button" id="yedek-indir-btn" class="bolge-btn aktif">Yedek İndir (.json)</button>
+      <button type="button" id="pdf-rapor-btn" class="bolge-btn">PDF Rapor İndir</button>
+      <button type="button" id="bildirim-izin-btn" class="bolge-btn">Bildirimleri Aç</button>
     <label for="yedek-yukle-input" class="bolge-btn" style="cursor: pointer; margin: 0;">Yedek Yükle</label>
     <input type="file" id="yedek-yukle-input" accept=".json" style="display: none;">
   </div>
@@ -308,6 +317,8 @@
 
   </div>
 </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 
   <script src="app.js"></script>
 </body>

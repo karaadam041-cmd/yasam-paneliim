@@ -2431,3 +2431,251 @@ if (sesliKomutBtn) {
     tanima.start();
   });
 }
+// 25. AŞIRI YÜKLENME (OVERTRAINING) & DELOAD ALGORİTMASI
+function deloadAnalizCiz() {
+  const alan = document.getElementById("deload-skor-alani");
+  const btn = document.getElementById("deload-mod-btn");
+  if (!alan) return;
+
+  const tamamlananHam = JSON.parse(localStorage.getItem("tamamlananSporlar") || "{}");
+  const buHaftaGun = Array.isArray(tamamlananHam)
+    ? tamamlananHam.length
+    : Object.keys(tamamlananHam).filter(function (k) { return tamamlananHam[k] === true; }).length;
+
+  const arsiv = JSON.parse(localStorage.getItem("haftaArsivi") || "[]");
+  let agirSetSayisi = 0;
+
+  Object.keys(agirlikKayitlari || {}).forEach(function (anahtar) {
+    const metin = String(agirlikKayitlari[anahtar] || "").replace(/,/g, ".");
+    const sayilar = metin.match(/\d+(?:\.\d+)?/g);
+    if (sayilar && sayilar.length >= 2) {
+      const tekrar = parseFloat(sayilar[1]);
+      if (tekrar > 0 && tekrar <= 8) {
+        agirSetSayisi += 1;
+      }
+    }
+  });
+
+  const hedef = JSON.parse(localStorage.getItem("makroHedefleri") || '{"protein":130}');
+  const bugun = JSON.parse(localStorage.getItem("gunlukMakrolar") || '{"protein":0}');
+  const proteinOrani = hedef.protein > 0 ? bugun.protein / hedef.protein : 1;
+
+  // 0-100 arası Risk Skoru Hesabı
+  let skor = buHaftaGun * 10 + Math.min(30, agirSetSayisi * 5);
+  if (arsiv.length >= 3) skor += 15;
+  if (proteinOrani < 0.5) skor += 15;
+  skor = Math.min(100, skor);
+
+  let durumRenk = "#10b981";
+  let durumBaslik = "Toparlanma İyi (Normal Yük)";
+  let tavsiye = "Sinir sistemin ve kasların hazır. Planına tam gaz devam edebilirsin.";
+
+  if (skor > 70) {
+    durumRenk = "#ef4444";
+    durumBaslik = "Yüksek Yük / Overtraining Riski!";
+    tavsiye = "Çok fazla ağır set ve yoğunluk birikmiş. Bu hafta Deload (ağırlıkları %30 ve setleri yarıya düşürme) önerilir.";
+  } else if (skor > 40) {
+    durumRenk = "#f59e0b";
+    durumBaslik = "Orta Yorgunluk (Dikkatli İlerle)";
+    tavsiye = "Antrenman hacmin yükseliyor. Proteinini tamamla ve uykunu aksatma.";
+  }
+
+  const deloadAcik = localStorage.getItem("deloadModu") === "acik";
+  const deloadUyarisi = deloadAcik
+    ? '<div style="margin-top:8px; padding:8px; background:rgba(245,158,11,0.15); border:1px solid #f59e0b; border-radius:8px; color:#fbbf24;"><strong>DELOAD MODU AKTİF:</strong> Bu hafta tüm hareketlerde setleri yarıya indir ve tükenişe gitme.</div>'
+    : "";
+
+  alan.innerHTML =
+    '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">' +
+    '<strong style="color:' + durumRenk + ';">' + durumBaslik + "</strong>" +
+    '<span style="font-weight:bold; color:' + durumRenk + ';">Risk Skoru: ' + skor + " / 100</span>" +
+    "</div>" +
+    '<div style="background:#0f172a; height:8px; border-radius:6px; overflow:hidden; margin-bottom:8px;">' +
+    '<div style="width:' + skor + "%; background:" + durumRenk + '; height:100%;"></div>' +
+    "</div>" +
+    '<p style="margin:0; color:#94a3b8; font-size:0.85rem;">' + tavsiye +
+    " (Bu hafta: " + buHaftaGun + " gün • Ağır set: " + agirSetSayisi + ")</p>" +
+    deloadUyarisi;
+
+  if (btn) {
+    btn.textContent = deloadAcik ? "Deload Modunu Kapat" : "Deload Modunu Aç";
+    if (deloadAcik) btn.classList.add("aktif");
+    else btn.classList.remove("aktif");
+  }
+}
+
+const deloadBtn = document.getElementById("deload-mod-btn");
+if (deloadBtn) {
+  deloadBtn.addEventListener("click", function () {
+    const suAnAcik = localStorage.getItem("deloadModu") === "acik";
+    localStorage.setItem("deloadModu", suAnAcik ? "kapali" : "acik");
+    deloadAnalizCiz();
+  });
+}
+
+deloadAnalizCiz();
+// 26. ÇOK SAYFALI PROFESYONEL PDF GELİŞİM RAPORU (jsPDF)
+function trTemizle(metin) {
+  return String(metin || "")
+    .replace(/ğ/g, "g").replace(/Ğ/g, "G")
+    .replace(/ü/g, "u").replace(/Ü/g, "U")
+    .replace(/ş/g, "s").replace(/Ş/g, "S")
+    .replace(/ı/g, "i").replace(/İ/g, "I")
+    .replace(/ö/g, "o").replace(/Ö/g, "O")
+    .replace(/ç/g, "c").replace(/Ç/g, "C");
+}
+
+const pdfRaporBtn = document.getElementById("pdf-rapor-btn");
+if (pdfRaporBtn) {
+  pdfRaporBtn.addEventListener("click", function () {
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+      alert("PDF kütüphanesi henüz yüklenmedi, internet bağlantını kontrol edip sayfayı yenile.");
+      return;
+    }
+
+    const jsPDF = window.jspdf.jsPDF;
+    const doc = new jsPDF();
+
+    // --- 1. SAYFA: GENEL ÖZET & RADAR GRAFİK ---
+    doc.setFontSize(20);
+    doc.setTextColor(16, 185, 129);
+    doc.text("YASAM PANELIM - GELISIM RAPORU", 15, 20);
+
+    doc.setFontSize(11);
+    doc.setTextColor(100, 116, 139);
+    doc.text("Tarih: " + new Date().toLocaleDateString("tr-TR"), 15, 28);
+
+    doc.setDrawColor(203, 213, 225);
+    doc.line(15, 32, 195, 32);
+
+    const hedef = JSON.parse(localStorage.getItem("makroHedefleri") || '{"kalori":0,"protein":0,"karb":0,"yag":0}');
+    const bugun = JSON.parse(localStorage.getItem("gunlukMakrolar") || '{"kalori":0,"protein":0,"karb":0,"yag":0}');
+    const suMl = Number(localStorage.getItem("gunlukSu") || 0);
+    const deload = localStorage.getItem("deloadModu") === "acik" ? "AKTIF" : "Normal Yuk";
+
+    doc.setFontSize(13);
+    doc.setTextColor(15, 23, 42);
+    doc.text("1. Gunluk Beslenme & Toparlanma Ozeti", 15, 44);
+
+    doc.setFontSize(11);
+    doc.text("- Gunluk Su: " + (suMl / 1000).toFixed(2) + " L", 20, 54);
+    doc.text("- Kalori: " + bugun.kalori + " / " + hedef.kalori + " kcal", 20, 62);
+    doc.text("- Protein: " + bugun.protein + " / " + hedef.protein + " g", 20, 70);
+    doc.text("- Antrenman Modu: " + deload, 20, 78);
+
+    doc.setFontSize(13);
+    doc.text("2. Haftalik Kas Dengesi Analizi", 15, 95);
+
+    const radarTuval = document.getElementById("kas-dengesi-grafik");
+    if (radarTuval && radarTuval.width > 0) {
+      const grafikResim = radarTuval.toDataURL("image/png");
+      doc.addImage(grafikResim, "PNG", 30, 102, 145, 115);
+    }
+
+    const yorum = document.getElementById("kas-dengesi-yorum");
+    if (yorum && yorum.textContent) {
+      const satirlar = doc.splitTextToSize(trTemizle(yorum.textContent), 175);
+      doc.setFontSize(10);
+      doc.text(satirlar, 15, 228);
+    }
+
+    // --- 2. SAYFA: AGIRLIK KAYITLARI & 1RM REKORLARI ---
+    doc.addPage();
+    doc.setFontSize(16);
+    doc.setTextColor(16, 185, 129);
+    doc.text("3. KAYITLI AGIRLIKLAR & TAHMINI 1RM", 15, 20);
+
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    let y = 35;
+
+    const kayitAnahtarlari = Object.keys(agirlikKayitlari || {});
+    if (kayitAnahtarlari.length === 0) {
+      doc.text("Henuz kayitli agirlik bulunmuyor.", 15, y);
+    } else {
+      kayitAnahtarlari.forEach(function (anahtar) {
+        const deger = agirlikKayitlari[anahtar];
+        if (!deger) return;
+
+        let rmEk = "";
+        const sayilar = String(deger).replace(/,/g, ".").match(/\d+(?:\.\d+)?/g);
+        if (sayilar && sayilar.length >= 2) {
+          const k = parseFloat(sayilar[0]);
+          const t = parseFloat(sayilar[1]);
+          if (k > 0 && t > 0 && t <= 30) {
+            rmEk = "  [Tahmini 1RM: " + (Math.round(k * (1 + t / 30) * 10) / 10) + " kg]";
+          }
+        }
+
+        if (y > 275) {
+          doc.addPage();
+          y = 20;
+        }
+        doc.text(trTemizle("- " + anahtar + ": " + deger + rmEk), 15, y);
+        y += 9;
+      });
+    }
+
+    doc.save("yasam-panelim-rapor.pdf");
+  });
+}
+// 27. AKILLI BİLDİRİM & HATIRLATICI SİSTEMİ
+function bildirimGonder(baslik, mesaj) {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.ready
+      .then(function (kayit) {
+        kayit.showNotification(baslik, {
+          body: mesaj,
+          vibrate: [200, 100, 200]
+        });
+      })
+      .catch(function () {
+        new Notification(baslik, { body: mesaj });
+      });
+  } else {
+    new Notification(baslik, { body: mesaj });
+  }
+}
+
+const bildirimBtn = document.getElementById("bildirim-izin-btn");
+if (bildirimBtn) {
+  if ("Notification" in window && Notification.permission === "granted" && localStorage.getItem("bildirimAktif") === "evet") {
+    bildirimBtn.textContent = "Bildirimler Açık ✓";
+    bildirimBtn.classList.add("aktif");
+  }
+
+  bildirimBtn.addEventListener("click", function () {
+    if (!("Notification" in window)) {
+      alert("Bu tarayıcı bildirimleri desteklemiyor.");
+      return;
+    }
+
+    Notification.requestPermission().then(function (izin) {
+      if (izin === "granted") {
+        localStorage.setItem("bildirimAktif", "evet");
+        bildirimBtn.textContent = "Bildirimler Açık ✓";
+        bildirimBtn.classList.add("aktif");
+        bildirimGonder("Yaşam Panelim", "Harika! Hatırlatıcı bildirimlerin artık aktif.");
+      } else {
+        alert("Bildirim izni verilmedi. Tarayıcı ayarlarından izin verebilirsin.");
+      }
+    });
+  });
+}
+
+function gunlukHatirlatmaKontrol() {
+  if (localStorage.getItem("bildirimAktif") !== "evet") return;
+  const saat = new Date().getHours();
+  const bugun = new Date().toLocaleDateString("tr-TR");
+  if (saat < 16 || localStorage.getItem("sonBildirimTarihi") === bugun) return;
+
+  const suMl = Number(localStorage.getItem("gunlukSu") || 0);
+  if (suMl < 2000) {
+    bildirimGonder("Su Hatırlatıcısı", "Bugün şu ana kadar " + (suMl / 1000).toFixed(2) + " L su içtin. Hedefe ulaşmayı unutma!");
+    localStorage.setItem("sonBildirimTarihi", bugun);
+  }
+}
+
+setInterval(gunlukHatirlatmaKontrol, 30 * 60 * 1000);
