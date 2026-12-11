@@ -68,6 +68,12 @@
 </div>
   <canvas id="kas-dengesi-grafik" style="max-height: 300px;"></canvas>
   <p id="kas-dengesi-yorum" style="margin-top: 12px; color: #94a3b8; font-size: 0.92rem;"></p>
+
+  <div style="margin-top: 12px; border-top: 1px solid #334155; padding-top: 12px;">
+    <button type="button" id="ai-program-optimize-btn" class="bolge-btn aktif">AI ile Programımı Optimize Et</button>
+    <div id="ai-optimize-sonuc" style="margin-top: 10px; font-size: 0.88rem; color: #e2e8f0;"></div>
+  </div>
+
 </div>
 
     </section>
@@ -107,11 +113,30 @@
 
 </div>
 
+<div class="kart" style="margin-bottom: 20px;">
+  <h3>Akıllı Haftalık Market Listesi</h3>
+  <p style="font-size: 0.85rem; color: #94a3b8; margin: 4px 0 10px;">Hedeflerine ve yurt imkanlarına göre haftalık alışveriş listesi çıkar.</p>
+  <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+    <button type="button" id="market-olustur-btn" class="bolge-btn aktif">Makroma Göre Liste Oluştur</button>
+    <button type="button" id="market-temizle-btn" class="bolge-btn">Alınanları Temizle</button>
+  </div>
+  <div id="market-durum" style="margin-top: 8px; font-size: 0.85rem; color: #38bdf8;"></div>
+  <ul id="market-listesi-ul" style="list-style: none; padding: 0; margin-top: 12px;"></ul>
+</div>
+
       <div id="diyet-listesi" class="kart-izgara"></div>
     </section>
 
     <section id="tarifler" class="panel">
       <h2>Sağlıklı Tariflerim</h2>
+
+      <div class="kart" style="margin-bottom: 20px;">
+  <h3>AI Yurt Şefi (Dolapta Ne Var?)</h3>
+  <p style="font-size: 0.85rem; color: #94a3b8; margin: 4px 0 10px;">Elindeki malzemeleri yaz; bugünkü kalan protein açığına göre tarif üreteyim.</p>
+  <input type="text" id="sef-malzeme-input" class="agirlik-input" placeholder="Ör. 2 yumurta, yulaf, lor peyniri, muz">
+  <button type="button" id="sef-tarif-uret-btn" class="bolge-btn aktif" style="margin-top: 10px;">Kalan Makroma Göre Tarif Üret</button>
+  <div id="sef-tarif-sonuc" style="margin-top: 12px; font-size: 0.9rem; color: #e2e8f0;"></div>
+</div>
 
       <!-- YENİ: Site İçinden Tarif Ekleme Formu -->
       <form id="tarif-formu" class="tarif-form">
@@ -146,6 +171,14 @@
    
    <section id="ai-koc" class="panel">
       <h2>Kişisel AI Koç & Tarif Asistanı</h2>
+
+      <div class="kart" style="margin-bottom: 16px;">
+  <h3>AI Kişisel Hafızası (Kısıtlar & Tercihler)</h3>
+  <p style="font-size: 0.85rem; color: #94a3b8; margin: 4px 0 8px;">Sakatlıklarını, alerjilerini veya yurt imkanlarını yaz; tüm AI özellikleri seni tanıyarak cevap versin.</p>
+  <textarea id="ai-hafiza-input" class="agirlik-input" rows="2" placeholder="Ör. Sağ omzumda hafif ağrı var, laktozsuz besleniyorum, yurtta sadece su ısıtıcısı var."></textarea>
+  <button type="button" id="ai-hafiza-kaydet-btn" class="bolge-btn aktif" style="margin-top: 8px;">Hafızayı Kaydet</button>
+  <span id="ai-hafiza-durum" style="margin-left: 10px; font-size: 0.85rem; color: #10b981;"></span>
+</div>
 
       <!-- Tek seferlik API Anahtarı Kayıt Kutusu -->
       <div class="tarif-form">
@@ -194,6 +227,26 @@
         <div id="hareket-secim-listesi" class="hareket-liste"></div>
         <div id="hareket-detay" class="kart"></div>
       </div>
+
+      <div class="kart" style="margin-top: 20px;">
+  <h3>AI Form & Duruş Kontrolü</h3>
+  <p style="font-size: 0.85rem; color: #94a3b8; margin: 4px 0 10px;">Yaptığın hareketin yan açıdan fotoğrafını yükle; duruşunu ve eklem açılarını analiz edeyim.</p>
+  <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+    <select id="form-hareket-sec" class="agirlik-input" style="max-width: 220px;">
+      <option value="Şınav / Elmas Şınav">Şınav / Elmas Şınav</option>
+      <option value="Squat / Pistol Squat">Squat / Pistol Squat</option>
+      <option value="Plank / L-Sit">Plank / L-Sit</option>
+      <option value="Lat Pulldown / Barfiks">Lat Pulldown / Barfiks</option>
+      <option value="Biceps Curl / Omuz Press">Biceps Curl / Omuz Press</option>
+    </select>
+    <input type="file" id="form-foto-input" accept="image/*" style="font-size: 0.8rem; color: #cbd5e1;">
+    <button type="button" id="form-analiz-btn" class="bolge-btn aktif">Formumu Kontrol Et</button>
+  </div>
+  <img id="form-foto-onizleme" style="display:none; max-width: 240px; border-radius: 10px; margin-top: 12px; border: 1px solid #334155;">
+  <div id="form-analiz-sonuc" style="margin-top: 12px; font-size: 0.9rem; color: #e2e8f0; white-space: pre-wrap;"></div>
+</div>
+
+
     </section>
 
   </main>
@@ -247,6 +300,12 @@
       <button type="button" id="modal-onceki-btn" class="bolge-btn" style="flex: 1;">← Önceki</button>
       <button type="button" id="modal-sonraki-btn" class="bolge-btn aktif" style="flex: 2;">Sonraki Hareket →</button>
     </div>
+
+    <div style="margin-top: 12px; text-align: center;">
+      <button type="button" id="modal-sesli-komut-btn" class="kucuk-btn" style="width: 100%; background: rgba(168,85,247,0.2); color: #d8b4fe; border: 1px solid rgba(168,85,247,0.4);">🎤 Sesli Komut ("Seti bitir", "Sonraki", "60 kilo 8")</button>
+      <p id="modal-sesli-durum" style="margin: 6px 0 0; font-size: 0.78rem; color: #94a3b8;"></p>
+    </div>
+
   </div>
 </div>
 

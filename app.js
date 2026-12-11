@@ -1705,7 +1705,9 @@ if (modalSonraki) {
       localStorage.setItem("tamamlananSporlar", JSON.stringify(tamamlanan));
       antrenmanModaliniKapat();
       sporlariCiz();
-      alert("Tebrikler! " + modalGunVerisi.gun + " antrenmanını " + bitenSure + " sürede tamamladın!");
+      if (confirm("Tebrikler! " + modalGunVerisi.gun + " antrenmanını " + bitenSure + " sürede tamamladın! Başarı kartını (PNG) indirmek ister misin?")) {
+        basariKartiIndir(modalGunVerisi.gun, bitenSure, modalHareketler.length);
+      }
     }
   });
 }
@@ -1798,6 +1800,8 @@ if (aiBeslenmeBtn) {
     cikti.textContent = "Kişisel beslenme rehberin hazırlanıyor...";
     const amacMetin = hedef.amac === "al" ? "Temiz kilo alma (lean bulk)" : hedef.amac === "ver" ? "Yağ yakma" : "Kiloyu koruma";
     const istem =
+    aiHafizaMetniGetir() +
+    "Kullanici Bilgileri: ...";
       "Kullanıcı bilgileri: " + hedef.kilo + " kg, " + hedef.boy + " cm, " + hedef.yas + " yaş. Hedef: " + amacMetin + ". " +
       "Günlük hedefler: " + hedef.kalori + " kcal, " + hedef.protein + "g protein, " + hedef.karb + "g karb, " + hedef.yag + "g yağ. " +
       "Yurtta kalan bir öğrenciye göre temiz beslenmek için nelere dikkat etmeli ve pratik olarak bu proteini nasıl tamamlayabilir? Maddeler halinde kısa ve net anlat.";
@@ -1960,3 +1964,470 @@ if (ogunEkleBtn) {
 }
 
 bugunkuOgunleriCiz();
+// 18. AI YURT ŞEFİ (DOLAPTAKİ MALZEMELERLE TARİF)
+const sefUretBtn = document.getElementById("sef-tarif-uret-btn");
+if (sefUretBtn) {
+  sefUretBtn.addEventListener("click", async function () {
+    const apiAnahtari = localStorage.getItem("geminiApiAnahtari");
+    const malzemeler = document.getElementById("sef-malzeme-input").value.trim();
+    const sonucKutu = document.getElementById("sef-tarif-sonuc");
+
+    if (!apiAnahtari) {
+      sonucKutu.textContent = "Önce AI Koç sekmesinden Gemini API anahtarını kaydetmelisin.";
+      return;
+    }
+    if (!malzemeler) {
+      sonucKutu.textContent = "Lütfen elindeki malzemeleri yaz.";
+      return;
+    }
+
+    sonucKutu.textContent = "Kalan makrolarına göre yurt tarifi hazırlanıyor...";
+
+    const hedef = JSON.parse(localStorage.getItem("makroHedefleri") || '{"kalori":2500,"protein":130}');
+    const bugun = JSON.parse(localStorage.getItem("gunlukMakrolar") || '{"kalori":0,"protein":0}');
+    const kalanKalori = Math.max(0, hedef.kalori - bugun.kalori);
+    const kalanProtein = Math.max(0, hedef.protein - bugun.protein);
+
+    const istem =
+      "Kullanıcının elindeki malzemeler: '" + malzemeler + "'. " +
+      "Bugün kalan açığı: " + kalanKalori + " kcal ve " + kalanProtein + "g protein. " +
+      "Bu malzemelerle yurtta kolayca yapılabilecek, kalan açığa uygun 1 pratik tarif üret. " +
+      "CEVABI SADECE ŞU JSON FORMATINDA VER: " +
+      '{"isim": "Tarif Adı", "protein": "Ör. 35g protein • 450 kcal", "malzemeler": ["Malzeme 1", "Malzeme 2", "Hazırlanış: Kısa yapılış adımı"]}';
+
+    const modeller = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3-flash-preview"];
+    for (let i = 0; i < modeller.length; i++) {
+      try {
+        const yanit = await fetch(
+          "https://generativelanguage.googleapis.com/v1beta/models/" + modeller[i] + ":generateContent?key=" + apiAnahtari,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ contents: [{ parts: [{ text: istem }] }] })
+          }
+        );
+        const veri = await yanit.json();
+        if (veri.candidates && veri.candidates[0]) {
+          const eslesme = veri.candidates[0].content.parts[0].text.match(/\{[\s\S]*\}/);
+          if (eslesme) {
+            const yeniTarif = JSON.parse(eslesme[0]);
+            const listeHtml = (yeniTarif.malzemeler || []).map(function (m) {
+              return "<li>" + m + "</li>";
+            }).join("");
+
+            sonucKutu.innerHTML =
+              '<div style="background: rgba(15,23,42,0.6); padding: 12px; border-radius: 10px; border: 1px solid #334155;">' +
+              '<strong style="color:#10b981;">' + yeniTarif.isim + "</strong> (" + (yeniTarif.protein || "") + ")" +
+              '<ul style="margin: 8px 0; padding-left: 18px;">' + listeHtml + "</ul>" +
+              '<button type="button" id="sef-kaydet-btn" class="kucuk-btn">Tariflerime Kaydet</button>' +
+              "</div>";
+
+            document.getElementById("sef-kaydet-btn").addEventListener("click", function () {
+              tarifler.push({
+                isim: yeniTarif.isim,
+                protein: yeniTarif.protein || "",
+                malzemeler: Array.isArray(yeniTarif.malzemeler) ? yeniTarif.malzemeler : []
+              });
+              localStorage.setItem("benimTariflerim", JSON.stringify(tarifler));
+              tarifleriCiz();
+              this.textContent = "Kaydedildi ✓";
+              this.disabled = true;
+            });
+            return;
+          }
+        }
+      } catch (e) {}
+    }
+    sonucKutu.textContent = "Tarif üretilemedi, birazdan tekrar dene.";
+  });
+}
+// 19. ANTRENMAN SONU İNDİRİLEBİLİR BAŞARI KARTI (CANVAS PNG)
+function basariKartiIndir(gunAdi, sureMetni, hareketSayisi) {
+  const tuval = document.createElement("canvas");
+  tuval.width = 800;
+  tuval.height = 1000;
+  const ctx = tuval.getContext("2d");
+
+  // Arka plan
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(0, 0, 800, 1000);
+
+  // Dış çerçeve
+  ctx.strokeStyle = "#10b981";
+  ctx.lineWidth = 6;
+  ctx.strokeRect(30, 30, 740, 940);
+
+  // Üst etiket
+  ctx.fillStyle = "#10b981";
+  ctx.font = "bold 24px sans-serif";
+  ctx.fillText("YAŞAM PANELİM • ANTRENMAN KARNESİ", 70, 100);
+
+  // Tarih
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "22px sans-serif";
+  ctx.fillText(new Date().toLocaleDateString("tr-TR"), 70, 145);
+
+  // Ana Başlık
+  ctx.fillStyle = "#f8fafc";
+  ctx.font = "bold 56px sans-serif";
+  ctx.fillText(gunAdi + " Tamamlandı!", 70, 240);
+
+  // İstatistik Kutuları
+  const bugunMakro = JSON.parse(localStorage.getItem("gunlukMakrolar") || '{"protein":0,"kalori":0}');
+  const suMl = Number(localStorage.getItem("gunlukSu") || 0);
+  const suLitre = (suMl / 1000).toFixed(2) + " L";
+
+  const kutular = [
+    { baslik: "Toplam Süre", deger: sureMetni, y: 310 },
+    { baslik: "Tamamlanan Hareket", deger: hareketSayisi + " Egzersiz", y: 470 },
+    { baslik: "Günlük Protein & Kalori", deger: bugunMakro.protein + "g Protein • " + bugunMakro.kalori + " kcal", y: 630 },
+    { baslik: "Günlük Su", deger: suLitre, y: 790 }
+  ];
+
+  kutular.forEach(function (k) {
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(70, k.y, 660, 120);
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "22px sans-serif";
+    ctx.fillText(k.baslik, 100, k.y + 42);
+    ctx.fillStyle = "#10b981";
+    ctx.font = "bold 36px sans-serif";
+    ctx.fillText(k.deger, 100, k.y + 90);
+  });
+
+  // İndirme
+  const link = document.createElement("a");
+  link.href = tuval.toDataURL("image/png");
+  link.download = "antrenman-karnesi-" + gunAdi.toLowerCase() + ".png";
+  link.click();
+}
+// 20. AI FORM & DURUŞ KONTROLÜ
+const formFotoInput = document.getElementById("form-foto-input");
+const formOnizleme = document.getElementById("form-foto-onizleme");
+
+if (formFotoInput && formOnizleme) {
+  formFotoInput.addEventListener("change", function () {
+    const dosya = formFotoInput.files[0];
+    if (!dosya) {
+      formOnizleme.style.display = "none";
+      return;
+    }
+    const okuyucu = new FileReader();
+    okuyucu.onload = function (e) {
+      formOnizleme.src = e.target.result;
+      formOnizleme.style.display = "block";
+    };
+    okuyucu.readAsDataURL(dosya);
+  });
+}
+
+const formAnalizBtn = document.getElementById("form-analiz-btn");
+if (formAnalizBtn) {
+  formAnalizBtn.addEventListener("click", async function () {
+    const apiAnahtari = localStorage.getItem("geminiApiAnahtari");
+    const hareket = document.getElementById("form-hareket-sec").value;
+    const dosya = formFotoInput ? formFotoInput.files[0] : null;
+    const cikti = document.getElementById("form-analiz-sonuc");
+
+    if (!apiAnahtari) {
+      cikti.textContent = "Önce AI Koç sekmesinden Gemini API anahtarını kaydetmelisin.";
+      return;
+    }
+    if (!dosya) {
+      cikti.textContent = "Lütfen kontrol edilecek hareket fotoğrafını seç.";
+      return;
+    }
+
+    cikti.textContent = "Duruşun ve eklem açıların analiz ediliyor...";
+
+    const istem =
+      "Sen bir spor biyomekaniği ve form koçusun. Kullanıcı '" + hareket + "' hareketini yaparken fotoğrafını attı. " +
+      "Lütfen şu 3 başlıkta kısa ve net değerlendirme yap: " +
+      "1) Doğru görünen noktalar, 2) Omurga/bel/eklem açılarında dikkat edilmesi gereken veya hatalı olabilecek noktalar, " +
+      "3) Bir sonraki sette formu düzeltmek için tek cümlelik somut ipucu.";
+
+    const resimVeri = await dosyayiBase64Yap(dosya);
+    const modeller = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3-flash-preview"];
+
+    for (let i = 0; i < modeller.length; i++) {
+      try {
+        const yanit = await fetch(
+          "https://generativelanguage.googleapis.com/v1beta/models/" + modeller[i] + ":generateContent?key=" + apiAnahtari,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ contents: [{ parts: [{ text: istem }, { inlineData: resimVeri }] }] })
+          }
+        );
+        const veri = await yanit.json();
+        if (veri.candidates && veri.candidates[0]) {
+          cikti.textContent = veri.candidates[0].content.parts[0].text;
+          return;
+        }
+      } catch (e) {}
+    }
+    cikti.textContent = "Form analizi şu an yapılamadı, birazdan tekrar dene.";
+  });
+}
+// 21. AI KİŞİSEL HAFIZASI (TÜM AI ÖZELLİKLERİNE BAĞLI)
+const aiHafizaInput = document.getElementById("ai-hafiza-input");
+const aiHafizaKaydetBtn = document.getElementById("ai-hafiza-kaydet-btn");
+const aiHafizaDurum = document.getElementById("ai-hafiza-durum");
+
+if (aiHafizaInput) {
+  aiHafizaInput.value = localStorage.getItem("aiKullaniciHafizasi") || "";
+}
+
+if (aiHafizaKaydetBtn && aiHafizaInput) {
+  aiHafizaKaydetBtn.addEventListener("click", function () {
+    localStorage.setItem("aiKullaniciHafizasi", aiHafizaInput.value.trim());
+    if (aiHafizaDurum) {
+      aiHafizaDurum.textContent = "Kaydedildi ✓";
+      setTimeout(function () { aiHafizaDurum.textContent = ""; }, 2000);
+    }
+  });
+}
+
+function aiHafizaMetniGetir() {
+  const not = localStorage.getItem("aiKullaniciHafizasi");
+  if (!not) return "";
+  return "KULLANICI ÖZEL NOTLARI (BUNLARI KESİNLİKLE DİKKATE AL): " + not + ". ";
+}
+// 22. EKSİK MAKROYA GÖRE OTOMATİK MARKET LİSTESİ
+function marketListesiniCiz() {
+  const ul = document.getElementById("market-listesi-ul");
+  if (!ul) return;
+
+  const liste = JSON.parse(localStorage.getItem("marketListesi") || "[]");
+  ul.innerHTML = "";
+
+  if (liste.length === 0) {
+    ul.innerHTML = '<li style="color:#94a3b8; font-size:0.85rem;">Henüz liste oluşturulmadı.</li>';
+    return;
+  }
+
+  liste.forEach(function (urun, sira) {
+    const li = document.createElement("li");
+    li.style.cssText = "display:flex; align-items:center; gap:10px; padding:6px 0; border-bottom:1px solid rgba(51,65,85,0.5);";
+
+    const kutu = document.createElement("input");
+    kutu.type = "checkbox";
+    kutu.checked = Boolean(urun.alindi);
+    kutu.addEventListener("change", function () {
+      const guncel = JSON.parse(localStorage.getItem("marketListesi") || "[]");
+      if (guncel[sira]) {
+        guncel[sira].alindi = kutu.checked;
+        localStorage.setItem("marketListesi", JSON.stringify(guncel));
+        marketListesiniCiz();
+      }
+    });
+
+    const yazi = document.createElement("span");
+    yazi.textContent = urun.ad;
+    if (urun.alindi) {
+      yazi.style.textDecoration = "line-through";
+      yazi.style.color = "#64748b";
+    }
+
+    li.appendChild(kutu);
+    li.appendChild(yazi);
+    ul.appendChild(li);
+  });
+}
+
+const marketOlusturBtn = document.getElementById("market-olustur-btn");
+if (marketOlusturBtn) {
+  marketOlusturBtn.addEventListener("click", async function () {
+    const apiAnahtari = localStorage.getItem("geminiApiAnahtari");
+    const durum = document.getElementById("market-durum");
+
+    if (!apiAnahtari) {
+      durum.textContent = "Önce AI Koç sekmesinden Gemini API anahtarını kaydetmelisin.";
+      return;
+    }
+
+    durum.textContent = "Hedeflerine uygun haftalık yurt market listesi hazırlanıyor...";
+    const hedef = JSON.parse(localStorage.getItem("makroHedefleri") || '{"kalori":2500,"protein":130,"karb":300,"yag":65}');
+    const bugun = JSON.parse(localStorage.getItem("gunlukMakrolar") || '{"protein":0}');
+    const kalanProtein = Math.max(0, hedef.protein - bugun.protein);
+
+    const istem =
+      aiHafizaMetniGetir() +
+      "Kullanıcının günlük hedefi " + hedef.kalori + " kcal ve " + hedef.protein + "g protein. " +
+      "Bugün henüz " + kalanProtein + "g protein açığı var. " +
+      "Yurtta kalan bir öğrencinin bu hedefleri tutturabilmesi için 1 haftalık pratik, bütçe dostu market alışveriş listesi çıkar (7-10 kalem, miktarıyla). " +
+      'CEVABI SADECE JSON DİZİSİ OLARAK VER, BAŞKA YAZI YAZMA: ["Örnek 1", "Örnek 2"]';
+
+    const modeller = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3-flash-preview"];
+    for (let i = 0; i < modeller.length; i++) {
+      try {
+        const yanit = await fetch(
+          "https://generativelanguage.googleapis.com/v1beta/models/" + modeller[i] + ":generateContent?key=" + apiAnahtari,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ contents: [{ parts: [{ text: istem }] }] })
+          }
+        );
+        const veri = await yanit.json();
+        if (veri.candidates && veri.candidates[0]) {
+          const eslesme = veri.candidates[0].content.parts[0].text.match(/\[[\s\S]*\]/);
+          if (eslesme) {
+            const urunler = JSON.parse(eslesme[0]).map(function (u) {
+              return { ad: u, alindi: false };
+            });
+            localStorage.setItem("marketListesi", JSON.stringify(urunler));
+            marketListesiniCiz();
+            durum.textContent = "Market listen hazır!";
+            return;
+          }
+        }
+      } catch (e) {}
+    }
+    durum.textContent = "Liste oluşturulamadı, birazdan tekrar dene.";
+  });
+}
+
+const marketTemizleBtn = document.getElementById("market-temizle-btn");
+if (marketTemizleBtn) {
+  marketTemizleBtn.addEventListener("click", function () {
+    const liste = JSON.parse(localStorage.getItem("marketListesi") || "[]");
+    const kalanlar = liste.filter(function (u) { return !u.alindi; });
+    localStorage.setItem("marketListesi", JSON.stringify(kalanlar));
+    marketListesiniCiz();
+  });
+}
+
+marketListesiniCiz();
+// 23. HAFTALIK KENDİNİ GÜNCELLEYEN AI PROGRAM MOTORU
+const aiOptimizeBtn = document.getElementById("ai-program-optimize-btn");
+if (aiOptimizeBtn) {
+  aiOptimizeBtn.addEventListener("click", async function () {
+    const apiAnahtari = localStorage.getItem("geminiApiAnahtari");
+    const sonucKutu = document.getElementById("ai-optimize-sonuc");
+
+    if (!apiAnahtari) {
+      sonucKutu.textContent = "Önce AI Koç sekmesinden Gemini API anahtarını kaydetmelisin.";
+      return;
+    }
+
+    sonucKutu.textContent = "Programın, ağırlıkların ve kas dengen analiz ediliyor...";
+
+    const eklenenler = JSON.parse(localStorage.getItem("eklenenHareketler") || "{}");
+    const programOzet = sporProgrami.map(function (s) {
+      const tumu = (s.hareketler || []).concat(eklenenler[s.gun] || []);
+      return s.gun + " (" + s.baslik + "): " + tumu.join(", ");
+    }).join(" | ");
+
+    const istem =
+      aiHafizaMetniGetir() +
+      "Kullanıcının mevcut haftalık programı: " + programOzet + ". " +
+      "Kayıtlı ağırlık verileri: " + JSON.stringify(agirlikKayitlari) + ". " +
+      "Eksik kalan kas gruplarını dengelemek için bu programa 1 veya 2 net hareket eklemesi öner (sadece mevcut gün isimlerinden Pazartesi, Salı, Çarşamba, Perşembe, Cuma, Cumartesi, Pazar kullan). " +
+      "CEVABI SADECE ŞU JSON FORMATINDA VER: " +
+      '{"ozet": "Neden bu eklemeleri önerdiğinin 2 cümlelik açıklaması", "eklemeler": [{"gun": "Salı", "hareket": "Hammer Curl 3x12"}]}';
+
+    const modeller = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3-flash-preview"];
+    for (let i = 0; i < modeller.length; i++) {
+      try {
+        const yanit = await fetch(
+          "https://generativelanguage.googleapis.com/v1beta/models/" + modeller[i] + ":generateContent?key=" + apiAnahtari,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ contents: [{ parts: [{ text: istem }] }] })
+          }
+        );
+        const veri = await yanit.json();
+        if (veri.candidates && veri.candidates[0]) {
+          const eslesme = veri.candidates[0].content.parts[0].text.match(/\{[\s\S]*\}/);
+          if (eslesme) {
+            const oneri = JSON.parse(eslesme[0]);
+            const listeHtml = (oneri.eklemeler || []).map(function (e) {
+              return "<li><strong>" + e.gun + ":</strong> " + e.hareket + "</li>";
+            }).join("");
+
+            sonucKutu.innerHTML =
+              '<div style="background: rgba(15,23,42,0.6); padding: 12px; border-radius: 10px; border: 1px solid #334155;">' +
+              "<p style=\"margin:0 0 8px; color:#94a3b8;\">" + (oneri.ozet || "") + "</p>" +
+              '<ul style="margin: 0 0 10px; padding-left: 18px;">' + listeHtml + "</ul>" +
+              '<button type="button" id="ai-oneri-uygula-btn" class="kucuk-btn">Öneriyi Programıma Uygula</button>' +
+              "</div>";
+
+            document.getElementById("ai-oneri-uygula-btn").addEventListener("click", function () {
+              const guncel = JSON.parse(localStorage.getItem("eklenenHareketler") || "{}");
+              (oneri.eklemeler || []).forEach(function (e) {
+                const gecerliGun = sporProgrami.some(function (s) { return s.gun === e.gun; });
+                if (gecerliGun && e.hareket) {
+                  if (!guncel[e.gun]) guncel[e.gun] = [];
+                  guncel[e.gun].push(e.hareket);
+                }
+              });
+              localStorage.setItem("eklenenHareketler", JSON.stringify(guncel));
+              sporlariCiz();
+              if (typeof kasDengesiCiz === "function") kasDengesiCiz();
+              this.textContent = "Programına Uygulandı ✓";
+              this.disabled = true;
+            });
+            return;
+          }
+        }
+      } catch (e) {}
+    }
+    sonucKutu.textContent = "Optimizasyon şu an yapılamadı, birazdan tekrar dene.";
+  });
+}
+// 24. ELLER SERBEST SESLİ KOMUT (WEB SPEECH RECOGNITION)
+const sesliKomutBtn = document.getElementById("modal-sesli-komut-btn");
+const sesliDurum = document.getElementById("modal-sesli-durum");
+
+if (sesliKomutBtn) {
+  sesliKomutBtn.addEventListener("click", function () {
+    const SesTanima = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SesTanima) {
+      if (sesliDurum) sesliDurum.textContent = "Bu tarayıcı sesli komutu desteklemiyor (Chrome veya Edge kullan).";
+      return;
+    }
+
+    const tanima = new SesTanima();
+    tanima.lang = "tr-TR";
+    tanima.interimResults = false;
+    tanima.maxAlternatives = 1;
+
+    if (sesliDurum) sesliDurum.textContent = "Dinleniyor... Konuşabilirsin.";
+
+    tanima.onresult = function (olay) {
+      const komut = olay.results[0][0].transcript.toLowerCase();
+      if (sesliDurum) sesliDurum.textContent = 'Algılanan: "' + komut + '"';
+
+      if (komut.indexOf("bitir") !== -1 || komut.indexOf("dinlen") !== -1) {
+        const btn = document.getElementById("modal-akilli-dinlen-btn");
+        if (btn) btn.click();
+      } else if (komut.indexOf("sonraki") !== -1 || komut.indexOf("ileri") !== -1) {
+        const btn = document.getElementById("modal-sonraki-btn");
+        if (btn) btn.click();
+      } else if (komut.indexOf("önceki") !== -1 || komut.indexOf("geri") !== -1) {
+        const btn = document.getElementById("modal-onceki-btn");
+        if (btn) btn.click();
+      } else {
+        const sayilar = komut.replace(/,/g, ".").match(/\d+(?:\.\d+)?/g);
+        if (sayilar && sayilar.length >= 2) {
+          const input = document.getElementById("modal-agirlik-input");
+          if (input) {
+            input.value = sayilar[0] + " x " + sayilar[1];
+            input.dispatchEvent(new Event("input"));
+            if (typeof sesliKonus === "function") {
+              sesliKonus(sayilar[0] + " kilo " + sayilar[1] + " tekrar kaydedildi.");
+            }
+          }
+        }
+      }
+    };
+
+    tanima.onerror = function (hata) {
+      if (sesliDurum) sesliDurum.textContent = "Mikrofon hatası: " + hata.error;
+    };
+
+    tanima.start();
+  });
+}
