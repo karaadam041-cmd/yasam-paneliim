@@ -4069,6 +4069,104 @@ if (makroSifirlaBtn) {
       sensorBtn.textContent = "Adım Sayar Açık (Durdur)";
     });
   }
+  // 36. 4 SEKMELİ TEMİZ MENÜ SİSTEMİ
+(function () {
+  const cubuk = document.getElementById("sekme-cubugu");
+  if (!cubuk) return;
 
+  const butonlar = cubuk.querySelectorAll(".sekme-btn");
+  const hamCocuklar = document.querySelectorAll("main > *, footer > *");
+  const bolumler = [];
+
+  for (let i = 0; i < hamCocuklar.length; i++) {
+    const el = hamCocuklar[i];
+    const tag = el.tagName ? el.tagName.toLowerCase() : "";
+    if (tag === "script" || tag === "style" || tag === "nav") continue;
+    if (el.id === "antrenman-modali" || el.id === "sekme-cubugu") continue;
+    bolumler.push(el);
+  }
+
+  function sekmeBelirle(el) {
+    const id = (el.id || "").toLowerCase();
+    const baslikEl = el.querySelector("h1, h2, h3, strong");
+    const baslik = baslikEl ? baslikEl.textContent : el.textContent.slice(0, 80);
+    const metin = (id + " " + baslik).toLowerCase();
+
+    if (
+      metin.indexOf("nabız") !== -1 ||
+      metin.indexOf("ppg") !== -1 ||
+      metin.indexOf("refleks") !== -1 ||
+      metin.indexOf("nefes") !== -1 ||
+      metin.indexOf("poz") !== -1 ||
+      metin.indexOf("kamera") !== -1 ||
+      metin.indexOf("barkod") !== -1
+    ) {
+      return "lab";
+    }
+
+    if (
+      metin.indexOf("şef") !== -1 ||
+      metin.indexOf("tarif") !== -1 ||
+      metin.indexOf("market") !== -1 ||
+      metin.indexOf("pdf") !== -1 ||
+      metin.indexOf("rapor") !== -1 ||
+      metin.indexOf("yedek") !== -1 ||
+      metin.indexOf("bildirim") !== -1 ||
+      metin.indexOf("hafıza") !== -1 ||
+      metin.indexOf("api") !== -1
+    ) {
+      return "mutfak";
+    }
+
+    if (
+      metin.indexOf("spor") !== -1 ||
+      metin.indexOf("program") !== -1 ||
+      metin.indexOf("kas") !== -1 ||
+      metin.indexOf("deload") !== -1 ||
+      metin.indexOf("rehber") !== -1 ||
+      metin.indexOf("hareket") !== -1 ||
+      metin.indexOf("gelişim") !== -1 ||
+      metin.indexOf("başarı") !== -1 ||
+      metin.indexOf("fotoğraf") !== -1
+    ) {
+      return "antrenman";
+    }
+
+    return "bugun";
+  }
+
+  function sekmeAc(secilen) {
+    for (let i = 0; i < butonlar.length; i++) {
+      const btn = butonlar[i];
+      if (btn.getAttribute("data-sekme") === secilen) {
+        btn.classList.add("aktif");
+      } else {
+        btn.classList.remove("aktif");
+      }
+    }
+
+    for (let j = 0; j < bolumler.length; j++) {
+      const el = bolumler[j];
+      const aitSekme = sekmeBelirle(el);
+      if (secilen === "tumu" || aitSekme === secilen) {
+        el.style.display = "";
+      } else {
+        el.style.display = "none";
+      }
+    }
+
+    localStorage.setItem("aktifSekme", secilen);
+    window.dispatchEvent(new Event("resize"));
+  }
+
+  for (let k = 0; k < butonlar.length; k++) {
+    butonlar[k].addEventListener("click", function () {
+      sekmeAc(this.getAttribute("data-sekme"));
+    });
+  }
+
+  const kayitliSekme = localStorage.getItem("aktifSekme") || "bugun";
+  sekmeAc(kayitliSekme);
+})();
   ekraniGuncelle();
 })();
