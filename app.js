@@ -1801,10 +1801,9 @@ if (aiBeslenmeBtn) {
     const amacMetin = hedef.amac === "al" ? "Temiz kilo alma (lean bulk)" : hedef.amac === "ver" ? "Yağ yakma" : "Kiloyu koruma";
     const istem =
     aiHafizaMetniGetir() +
-    "Kullanici Bilgileri: ...";
-      "Kullanıcı bilgileri: " + hedef.kilo + " kg, " + hedef.boy + " cm, " + hedef.yas + " yaş. Hedef: " + amacMetin + ". " +
-      "Günlük hedefler: " + hedef.kalori + " kcal, " + hedef.protein + "g protein, " + hedef.karb + "g karb, " + hedef.yag + "g yağ. " +
-      "Yurtta kalan bir öğrenciye göre temiz beslenmek için nelere dikkat etmeli ve pratik olarak bu proteini nasıl tamamlayabilir? Maddeler halinde kısa ve net anlat.";
+    "Kullanıcı bilgileri: " + hedef.kilo + " kg, " + hedef.boy + " cm, " + hedef.yas + " yaş. " +
+    "Günlük hedefler: " + hedef.kalori + " kcal, " + hedef.protein + "g protein, " + hedef.karb + "g karbonhidrat, " + hedef.yag + "g yağ. " +
+    "Yurtta kalan bir öğrenciye göre temiz beslenmek için nelere dikkat etmeli ve pratik neler yiyebilir? Kullanıcıya kesinlikle soru sorma, doğrudan rehberi yaz.";
 
     const modeller = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3-flash-preview"];
     for (let i = 0; i < modeller.length; i++) {
@@ -1820,7 +1819,7 @@ if (aiBeslenmeBtn) {
         const veri = await yanit.json();
         if (veri.candidates && veri.candidates[0]) {
           cikti.textContent = veri.candidates[0].content.parts[0].text;
-          return;
+          return "[Arka plan bilgisi - buna cevap verme ve soru sorma: " + hafiza + "] ";
         }
       } catch (e) {}
     }
@@ -2941,3 +2940,211 @@ if (makroSifirlaBtn) {
     if (typeof bugunkuOgunleriCiz === "function") bugunkuOgunleriCiz();
   });
 }
+// === KAMERADAN NABIZ SENSÖRÜ (PPG) ===
+(function () {
+  const baslatBtn = document.getElementById("nabiz-baslat-btn");
+  const durdurBtn = document.getElementById("nabiz-durdur-btn");
+  const kaydetBtn = document.getElementById("nabiz-kaydet-btn");
+  const video = document.getElementById("nabiz-video");
+  const gizliTuval = document.getElementById("nabiz-gizli-tuval");
+  const grafikTuval = document.getElementById("nabiz-grafik-tuval");
+  const bpmYazi = document.getElementById("nabiz-bpm-deger");
+  const durumYazi = document.getElementById("nabiz-durum-yazi");
+  const gecmisListe = document.getElementById("nabiz-gecmis-liste");
+
+  if (!baslatBtn || !video || !gizliTuval || !grafikTuval) return;
+
+  const gizliCtx = gizliTuval.getContext("2d", { willReadFrequently: true });
+  const grafikCtx = grafikTuval.getContext("2d");
+
+  let akis = null;
+  let animasyonId = null;
+  let aktifMi = false;
+  let hamVeri = [];
+  let temizDalga = [];
+  let tepeAraliklari = [];
+  let sonTepeZamani = 0;
+  let sonBpm = 0;
+
+  function nabizGecmisiniCiz() {
+    const kayitlar = JSON.parse(localStorage.getItem("nabizKayitlari") || "[]");
+    gecmisListe.innerHTML = "";
+    kayitlar.slice(-5).reverse().forEach(function (k) {
+      const satir = document.createElement("div");
+      satir.textContent = k.tarih + " - " + k.bpm + " BPM (" + k.bolge + ")";
+      gecmisListe.appendChild(satir);
+    });
+  }
+
+  function bolgeBul(bpm) {
+    if (bpm < 60) return "Düşük / Dinlenme";
+    if (bpm <= 100) return "Normal Dinlenme";
+    if (bpm <= 135) return "Yağ Yakım Bölgesi";
+    if (bpm <= 165) return "Kardiyo Bölgesi";
+    return "Maksimum Efor";
+  }
+
+  function grafigiCiz() {
+    const w = grafikTuval.width;
+    const h = grafikTuval.height;
+    grafikCtx.clearRect(0, 0, w, h);
+
+    if (temizDalga.length < 2) return;
+
+    let min = Math.min.apply(null, temizDalga);
+    let max = Math.max.apply(null, temizDalga);
+    if (max - min < 0.01) max = min + 1;
+
+    grafikCtx.beginPath();
+    grafikCtx.strokeStyle = "#f43f5e";
+    grafikCtx.lineWidth = 2.5;
+
+    for (let i = 0; i < temizDalga.length; i++) {
+      const x = (i / 119) * w;
+      const norm = (temizDalga[i] - min) / (max - min);
+      const y = h - 12 - norm * (h - 24);
+      if (i === 0) grafikCtx.moveTo(x, y);
+      else grafikCtx.lineTo(x, y);
+    }
+    grafikCtx.stroke();
+  }
+
+  function kareIsle() {
+    if (!aktifMi) return;
+
+    if (video.readyState >= 2) {
+      gizliCtx.drawImage(video, 0, 0, 50, 50);
+      const piksel = gizliCtx.getImageData(0, 0, 50, 50).data;
+
+      let rToplam = 0;
+      let gToplam = 0;
+      const adet = piksel.length / 4;
+
+      for (let i = 0; i < piksel.length; i += 4) {
+        rToplam += piksel[i];
+        gToplam += piksel[i + 1];
+      }
+
+      const rOrt = rToplam / adet;
+      const gOrt = gToplam / adet;
+
+      if (rOrt < 90 || rOrt < gOrt * 1.3) {
+        durumYazi.textContent = "Parmağını kameraya ve flaşa tam kapat...";
+        hamVeri = [];
+        temizDalga = [];
+        tepeAraliklari = [];
+      } else {
+        durumYazi.textContent = "Sinyal okunuyor, sabit tut...";
+        hamVeri.push(rOrt);
+        if (hamVeri.length > 15) hamVeri.shift();
+
+        let toplam = 0;
+        for (let j = 0; j < hamVeri.length; j++) toplam += hamVeri[j];
+        const taban = toplam / hamVeri.length;
+        const sinyal = rOrt - taban;
+
+        temizDalga.push(sinyal);
+        if (temizDalga.length > 120) temizDalga.shift();
+
+        const n = temizDalga.length;
+        if (n >= 4) {
+          const s2 = temizDalga[n - 3];
+          const s1 = temizDalga[n - 2];
+          const s0 = temizDalga[n - 1];
+          const simdi = Date.now();
+
+          if (s1 > s2 && s1 > s0 && s1 > 0.15) {
+            const fark = simdi - sonTepeZamani;
+            if (fark > 350 && fark < 1500) {
+              tepeAraliklari.push(fark);
+              if (tepeAraliklari.length > 6) tepeAraliklari.shift();
+
+              if (tepeAraliklari.length >= 3) {
+                let aralikTop = 0;
+                for (let k = 0; k < tepeAraliklari.length; k++) aralikTop += tepeAraliklari[k];
+                const ortAralik = aralikTop / tepeAraliklari.length;
+                sonBpm = Math.round(60000 / ortAralik);
+                bpmYazi.textContent = sonBpm + " BPM";
+                durumYazi.textContent = bolgeBul(sonBpm);
+                kaydetBtn.style.display = "inline-block";
+              }
+            }
+            sonTepeZamani = simdi;
+          }
+        }
+        grafigiCiz();
+      }
+    }
+
+    animasyonId = requestAnimationFrame(kareIsle);
+  }
+
+  function olcumuDurdur() {
+    aktifMi = false;
+    if (animasyonId) cancelAnimationFrame(animasyonId);
+    if (akis) {
+      akis.getTracks().forEach(function (t) { t.stop(); });
+      akis = null;
+    }
+    baslatBtn.style.display = "inline-block";
+    durdurBtn.style.display = "none";
+  }
+
+  baslatBtn.addEventListener("click", async function () {
+    try {
+      akis = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: "environment" },
+          width: { ideal: 320 },
+          height: { ideal: 240 }
+        }
+      });
+      video.srcObject = akis;
+      await video.play();
+
+      const track = akis.getVideoTracks()[0];
+      if (track && typeof track.getCapabilities === "function") {
+        const ozellikler = track.getCapabilities();
+        if (ozellikler && ozellikler.torch) {
+          try {
+            await track.applyConstraints({ advanced: [{ torch: true }] });
+          } catch (e) {}
+        }
+      }
+
+      hamVeri = [];
+      temizDalga = [];
+      tepeAraliklari = [];
+      sonTepeZamani = 0;
+      sonBpm = 0;
+      aktifMi = true;
+
+      baslatBtn.style.display = "none";
+      durdurBtn.style.display = "inline-block";
+      kaydetBtn.style.display = "none";
+      bpmYazi.textContent = "-- BPM";
+      durumYazi.textContent = "Kamera açılıyor...";
+      kareIsle();
+    } catch (hata) {
+      durumYazi.textContent = "Kamera açılamadı: " + hata.message;
+    }
+  });
+
+  durdurBtn.addEventListener("click", function () {
+    olcumuDurdur();
+    durumYazi.textContent = sonBpm > 0 ? "Ölçüm tamamlandı (" + bolgeBul(sonBpm) + ")" : "Ölçüm durduruldu.";
+  });
+
+  kaydetBtn.addEventListener("click", function () {
+    if (sonBpm <= 0) return;
+    const kayitlar = JSON.parse(localStorage.getItem("nabizKayitlari") || "[]");
+    const simdi = new Date();
+    const tarihMetin = simdi.toLocaleDateString("tr-TR") + " " + simdi.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+    kayitlar.push({ tarih: tarihMetin, bpm: sonBpm, bolge: bolgeBul(sonBpm) });
+    localStorage.setItem("nabizKayitlari", JSON.stringify(kayitlar));
+    nabizGecmisiniCiz();
+    durumYazi.textContent = "Nabız kaydedildi!";
+  });
+
+  nabizGecmisiniCiz();
+})();

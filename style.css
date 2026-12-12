@@ -524,3 +524,69 @@ foto-secim-kutu {
   font-weight: 700;
   cursor: pointer;
 }
+.bolge-btn {
+  background: rgba(148, 163, 184, 0.14);
+  color: #e2e8f0;
+  border: 1px solid #475569;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bolge-btn.aktif {
+  background: #10b981;
+  color: #022c22;
+  border-color: #10b981;
+}
+.nabiz-kontrol {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.nabiz-ekran {
+  background: #0b1120;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  padding: 10px;
+  margin-bottom: 12px;
+}
+
+#nabiz-grafik-tuval {
+  width: 100%;
+  height: 120px;
+  display: block;
+}
+
+.nabiz-sonuc-kutu {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 10px;
+}
+
+#nabiz-bpm-deger {
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: #f43f5e;
+}
+
+#nabiz-durum-yazi {
+  font-size: 0.92rem;
+  color: #cbd5e1;
+}
+
+.nabiz-gecmis {
+  margin-top: 10px;
+  font-size: 0.85rem;
+  color: #94a3b8;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+  

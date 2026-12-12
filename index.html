@@ -293,6 +293,29 @@
 
     </section>
 
+<section class="kart" id="nabiz-bolumu">
+  <h2>Kameradan Nabız Sensörü (PPG)</h2>
+  <p class="aciklama">Parmağını telefonun arka kamerasına ve flaşına tam kapat (laptopta parlak bir ışık önünde dene).</p>
+
+  <div class="nabiz-kontrol">
+    <button id="nabiz-baslat-btn" class="bolge-btn aktif" type="button">Nabız Ölçümünü Başlat</button>
+    <button id="nabiz-durdur-btn" class="bolge-btn" type="button" style="display:none;">Durdur</button>
+    <button id="nabiz-kaydet-btn" class="bolge-btn" type="button" style="display:none;">Sonucu Kaydet</button>
+  </div>
+
+  <div class="nabiz-ekran">
+    <video id="nabiz-video" playsinline muted style="display:none;"></video>
+    <canvas id="nabiz-gizli-tuval" width="50" height="50" style="display:none;"></canvas>
+    <canvas id="nabiz-grafik-tuval" width="500" height="120"></canvas>
+  </div>
+
+  <div class="nabiz-sonuc-kutu">
+    <span id="nabiz-bpm-deger">-- BPM</span>
+    <span id="nabiz-durum-yazi">Ölçüm bekleniyor...</span>
+  </div>
+  <div id="nabiz-gecmis-liste" class="nabiz-gecmis"></div>
+</section>
+
   </main>
  
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
