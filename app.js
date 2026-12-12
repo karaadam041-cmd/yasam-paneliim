@@ -1746,8 +1746,20 @@ function makroCubuklariCiz() {
     );
   }
 
+  const aktVeri = JSON.parse(localStorage.getItem("gunlukAktivite") || '{"adim":0,"hareketler":[]}');
+  const aktKilo = Number(hedef.kilo) > 0 ? Number(hedef.kilo) : 70;
+  let aktYakilan = Math.round((Number(aktVeri.adim) || 0) * 0.00057 * aktKilo);
+  if (Array.isArray(aktVeri.hareketler)) {
+    for (let a = 0; a < aktVeri.hareketler.length; a++) {
+      aktYakilan += Number(aktVeri.hareketler[a].kcal) || 0;
+    }
+  }
+  const aktSpor = JSON.parse(localStorage.getItem("tamamlananSporlar") || "[]");
+  if (aktSpor.length > 0) aktYakilan += 150;
+  const guncelKaloriHedef = Number(hedef.kalori) + aktYakilan;
+
   kutu.innerHTML =
-    satirOlustur("Kalori", bugun.kalori, hedef.kalori, "kcal", "#38bdf8") +
+    satirOlustur("Kalori (+" + aktYakilan + " kcal yakım dahil)", bugun.kalori, guncelKaloriHedef, "kcal", "#38bdf8") +
     satirOlustur("Protein", bugun.protein, hedef.protein, "g", "#10b981") +
     satirOlustur("Karbonhidrat", bugun.karb, hedef.karb, "g", "#f59e0b") +
     satirOlustur("Yağ", bugun.yag, hedef.yag, "g", "#a855f7");
@@ -3439,6 +3451,8 @@ if (makroSifirlaBtn) {
   function sayacButonunuTetikle() {
     const butonlar = modal.querySelectorAll("button");
     for (let i = 0; i < butonlar.length; i++) {
+      if (butonlar[i].id === "tempo-baslat-btn" || butonlar[i].id === "jest-kumanda-btn") continue
+
       const metin = (butonlar[i].textContent || "").toLowerCase();
       if (metin.indexOf("dinlen") !== -1 || metin.indexOf("başlat") !== -1 || metin.indexOf("durdur") !== -1) {
         butonlar[i].click();
@@ -3967,6 +3981,7 @@ if (makroSifirlaBtn) {
   function ekraniGuncelle() {
     const veri = veriyiGetir();
     const ozet = hesapla(veri);
+    if (typeof makroCubuklariCiz === "function") makroCubuklariCiz();
 
     adimYazi.textContent = veri.adim.toLocaleString("tr-TR");
     yakilanYazi.textContent = ozet.toplamYakilan + " kcal";
@@ -4069,6 +4084,21 @@ if (makroSifirlaBtn) {
       sensorBtn.textContent = "Adım Sayar Açık (Durdur)";
     });
   }
+
+  if (manuelBtn && manuelBtn.parentElement) {
+    const sifirlaAktiviteBtn = document.createElement("button");
+    sifirlaAktiviteBtn.type = "button";
+    sifirlaAktiviteBtn.className = "bolge-btn";
+    sifirlaAktiviteBtn.style.background = "#dc2626";
+    sifirlaAktiviteBtn.style.color = "#ffffff";
+    sifirlaAktiviteBtn.textContent = "Bugünü Sıfırla";
+    sifirlaAktiviteBtn.addEventListener("click", function () {
+      localStorage.setItem("gunlukAktivite", JSON.stringify({ adim: 0, hareketler: [] }));
+      ekraniGuncelle();
+    });
+    manuelBtn.parentElement.appendChild(sifirlaAktiviteBtn);
+  }
+
   ekraniGuncelle();
 })();
   // 36. 4 SEKMELİ TEMİZ MENÜ SİSTEMİ
@@ -4169,4 +4199,618 @@ if (makroSifirlaBtn) {
 
   const kayitliSekme = localStorage.getItem("aktifSekme") || "bugun";
   sekmeAc(kayitliSekme);
+})();
+// 37. HEDEF BAZLI TEMPO & TUT (GERİLİM SÜRESİ) KOÇU ===
+(function () {
+  const hedefSec = document.getElementById("tempo-hedef-sec");
+  const baslatBtn = document.getElementById("tempo-baslat-btn");
+  const durdurBtn = document.getElementById("tempo-durdur-btn");
+  const fazYazi = document.getElementById("tempo-faz-yazi");
+  const tutYazi = document.getElementById("tempo-tut-yazi");
+
+  if (!hedefSec || !baslatBtn || !durdurBtn) return;
+
+  const profiller = {
+    hacim: { ad: "Hacim", indir: 3, bekle: 1, kaldir: 1, hedefTut: 45 },
+    kuvvet: { ad: "Kuvvet", indir: 2, bekle: 0, kaldir: 1, hedefTut: 18 },
+    dayaniklilik: { ad: "Dayanıklılık", indir: 2, bekle: 0, kaldir: 1, hedefTut: 54 },
+    patlayici: { ad: "Patlayıcı", indir: 1, bekle: 1, kaldir: 1, hedefTut: 18 }
+  };
+
+  let zamanlayici = null;
+  let gecenSn = 0;
+  let tekrar = 0;
+  let uyarildiMi = false;
+  let tekSesCtx = null;
+  let ekranKilidi = null;
+
+  async function ekranUyanikTut(acikMi) {
+    try {
+      if (acikMi && "wakeLock" in navigator && !ekranKilidi) {
+        ekranKilidi = await navigator.wakeLock.request("screen");
+      } else if (!acikMi && ekranKilidi) {
+        await ekranKilidi.release();
+        ekranKilidi = null;
+      }
+    } catch (e) {}
+  }
+
+  function tonCal(frekans, sure) {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!tekSesCtx) tekSesCtx = new AudioCtx();
+      if (tekSesCtx.state === "suspended") tekSesCtx.resume();
+      const osc = tekSesCtx.createOscillator();
+      const gain = tekSesCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = frekans;
+      gain.gain.value = 0.08;
+      osc.connect(gain);
+      gain.connect(tekSesCtx.destination);
+      osc.start();
+      osc.stop(tekSesCtx.currentTime + sure);
+    } catch (e) {}
+  }{
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = frekans;
+      gain.gain.value = 0.08;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + sure);
+    } catch (e) {}
+  }
+
+  function durumGuncelle() {
+    const p = profiller[hedefSec.value] || profiller.hacim;
+    tutYazi.textContent = "TUT: " + gecenSn + " / " + p.hedefTut + " sn | Tekrar: " + tekrar;
+  }
+
+  function tempoyuDurdur() {
+    if (zamanlayici) {
+      clearInterval(zamanlayici);
+      zamanlayici = null;
+    }
+    baslatBtn.style.display = "inline-block";
+    durdurBtn.style.display = "none";
+    fazYazi.textContent = "Set tamamlandı (" + gecenSn + " sn TUT)";
+  }
+
+  hedefSec.addEventListener("change", function () {
+    gecenSn = 0;
+    tekrar = 0;
+    durumGuncelle();
+  });
+
+  baslatBtn.addEventListener("click", function () {
+    ekranUyanikTut(true)
+    const p = profiller[hedefSec.value] || profiller.hacim;
+    const turSure = p.indir + p.bekle + p.kaldir;
+
+    gecenSn = 0;
+    tekrar = 0;
+    uyarildiMi = false;
+    baslatBtn.style.display = "none";
+    durdurBtn.style.display = "inline-block";
+
+    if (typeof sesliKonus === "function") sesliKonus(p.ad + " temposu başlıyor");
+    durumGuncelle();
+
+    zamanlayici = setInterval(function () {
+      const turIci = gecenSn % turSure;
+      let faz = "";
+
+      if (turIci < p.indir) {
+        faz = "İndir (" + (turIci + 1) + "/" + p.indir + ")";
+        tonCal(320, 0.07);
+        if (turIci === 0 && navigator.vibrate) navigator.vibrate(35);
+      } else if (turIci < p.indir + p.bekle) {
+        faz = "Bekle (" + (turIci - p.indir + 1) + "/" + p.bekle + ")";
+        tonCal(440, 0.07);
+      } else {
+        faz = "Kaldır (" + (turIci - p.indir - p.bekle + 1) + "/" + p.kaldir + ")";
+        tonCal(660, 0.1);
+        if (turIci === p.indir + p.bekle && navigator.vibrate) navigator.vibrate(65);
+      }
+
+      fazYazi.textContent = faz;
+      gecenSn++;
+
+      if (gecenSn % turSure === 0) {
+        tekrar++;
+      }
+
+      if (!uyarildiMi && gecenSn >= p.hedefTut) {
+        uyarildiMi = true;
+        if (typeof sesliKonus === "function") sesliKonus("Hedef gerilim süresi tamamlandı");
+        if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+      }
+
+      durumGuncelle();
+    }, 1000);
+  });
+
+  durdurBtn.addEventListener("click", tempoyuDurdur);
+  ekranUyanikTut(false)
+  durumGuncelle();
+})();
+// 37. HEDEF BAZLI TEMPO & TUT (GERİLİM SÜRESİ) KOÇU ===
+(function () {
+  const modalKutu = document.querySelector(".antrenman-modal-kutu");
+  const sesliBtn = document.getElementById("modal-sesli-komut-btn");
+  const tempoKutu = document.getElementById("tempo-koc-kutu");
+  const jestKutu = document.querySelector(".jest-kumanda-kutu");
+  if (modalKutu && sesliBtn && sesliBtn.parentElement && tempoKutu) {
+    const tumTempoKutulari = document.querySelectorAll(".tempo-koc-kutu");
+  for (let t = 1; t < tumTempoKutulari.length; t++) {
+    tumTempoKutulari[t].remove();
+  }
+  const tumGostergeler = document.querySelectorAll(".tempo-gosterge");
+  for (let g = 0; g < tumGostergeler.length; g++) {
+    if (!tumGostergeler[g].closest(".tempo-koc-kutu")) tumGostergeler[g].remove();
+  }
+    if (modalKutu && tempoKutu) {
+    modalKutu.appendChild(tempoKutu);
+    if (jestKutu) modalKutu.appendChild(jestKutu);
+    if (sesliBtn && sesliBtn.parentElement) modalKutu.appendChild(sesliBtn.parentElement);
+  }
+}
+  const hedefSec = document.getElementById("tempo-hedef-sec");
+  const agirlikInput = document.getElementById("tempo-agirlik-input");
+  const aiBtn = document.getElementById("tempo-ai-btn");
+  const aiNot = document.getElementById("tempo-ai-not");
+  const baslatBtn = document.getElementById("tempo-baslat-btn");
+  const durdurBtn = document.getElementById("tempo-durdur-btn");
+  const fazYazi = document.getElementById("tempo-faz-yazi");
+  const tutYazi = document.getElementById("tempo-tut-yazi");
+
+  if (!hedefSec || !baslatBtn || !durdurBtn) return;
+
+  const profiller = {
+    hacim: { ad: "Hacim", kaldir: 3, bekle: 1, indir: 3, hedefTut: 56 },
+    mikro_yirtik: { ad: "Mikro Yırtık Negatif", kaldir: 3, bekle: 0, indir: 4, hedefTut: 56 },
+    kuvvet: { ad: "Kuvvet", kaldir: 1, bekle: 0, indir: 2, hedefTut: 18 },
+    dayaniklilik: { ad: "Dayanıklılık", kaldir: 1, bekle: 0, indir: 2, hedefTut: 54 }
+  };
+
+  let ozelProfil = null;
+  let zamanlayici = null;
+  let gecenSn = 0;
+  let tekrar = 0;
+  let uyarildiMi = false;
+  let tekSesCtx = null;
+  let ekranKilidi = null;
+
+  async function ekranUyanikTut(acikMi) {
+    try {
+      if (acikMi && "wakeLock" in navigator && !ekranKilidi) {
+        ekranKilidi = await navigator.wakeLock.request("screen");
+      } else if (!acikMi && ekranKilidi) {
+        await ekranKilidi.release();
+        ekranKilidi = null;
+      }
+    } catch (e) {}
+  }
+
+  function tonCal(frekans, sure) {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!tekSesCtx) tekSesCtx = new AudioCtx();
+      if (tekSesCtx.state === "suspended") tekSesCtx.resume();
+      const osc = tekSesCtx.createOscillator();
+      const gain = tekSesCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = frekans;
+      gain.gain.value = 0.08;
+      osc.connect(gain);
+      gain.connect(tekSesCtx.destination);
+      osc.start();
+      osc.stop(tekSesCtx.currentTime + sure);
+    } catch (e) {}
+  }
+
+  function aktifProfilGetir() {
+    if (ozelProfil) return ozelProfil;
+    return profiller[hedefSec.value] || profiller.hacim;
+  }
+
+  function durumGuncelle() {
+    const p = aktifProfilGetir();
+    tutYazi.textContent = "TUT: " + gecenSn + " / " + p.hedefTut + " sn | Tekrar: " + tekrar;
+  }
+
+  function tempoyuDurdur() {
+    if (zamanlayici) {
+      clearInterval(zamanlayici);
+      zamanlayici = null;
+    }
+    ekranUyanikTut(false);
+    baslatBtn.style.display = "inline-block";
+    durdurBtn.style.display = "none";
+    fazYazi.textContent = "Set tamamlandı (" + gecenSn + " sn TUT)";
+  }
+
+  hedefSec.addEventListener("change", function () {
+    ozelProfil = null;
+    if (aiNot) aiNot.textContent = "";
+    gecenSn = 0;
+    tekrar = 0;
+    durumGuncelle();
+  });
+
+  if (aiBtn) {
+    aiBtn.addEventListener("click", async function () {
+      const apiAnahtari = localStorage.getItem("geminiApiAnahtari");
+      if (!apiAnahtari) {
+        if (aiNot) aiNot.textContent = "Önce Gemini API anahtarını kaydetmelisin.";
+        return;
+      }
+
+      const baslikEl = document.querySelector("#antrenman-modali h2, #antrenman-modali h3");
+      const hareketAdi = baslikEl ? baslikEl.textContent.trim() : "Ağırlık hareketi";
+      const kilo = agirlikInput && agirlikInput.value ? agirlikInput.value : "vücut ağırlığı / orta";
+      const seciliHedef = hedefSec.options[hedefSec.selectedIndex].text;
+
+      if (aiNot) aiNot.textContent = "AI ağırlığa göre tempo modelliyor...";
+
+      const istem =
+        "Hareket: " + hareketAdi + ". Seçilen ağırlık: " + kilo + " kg. Hedef: " + seciliHedef + ". " +
+        "Bu ağırlık ve hedef için en verimli tekrar temposunu (saniye cinsinden tam sayı) ve toplam set TUT süresini hesapla. " +
+        "SADECE geçerli JSON döndür, başka açıklama yazma: " +
+        "{\"kaldir\": 1-4 arası tam sayı, \"bekle\": 0-2 arası tam sayı, \"indir\": 2-5 arası tam sayı, \"hedefTut\": 18-65 arası tam sayı, \"neden\": \"1 kısa cümlelik spor bilimi açıklaması\"}";
+
+      const modeller = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3-flash-preview"];
+      for (let i = 0; i < modeller.length; i++) {
+        try {
+          const yanit = await fetch(
+            "https://generativelanguage.googleapis.com/v1beta/models/" + modeller[i] + ":generateContent?key=" + apiAnahtari,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ contents: [{ parts: [{ text: istem }] }] })
+            }
+          );
+          const veri = await yanit.json();
+          if (veri.candidates && veri.candidates[0]) {
+            const ham = veri.candidates[0].content.parts[0].text;
+            const eslesme = ham.match(/\{[\s\S]*\}/);
+            if (eslesme) {
+              const s = JSON.parse(eslesme[0]);
+              ozelProfil = {
+                ad: "AI Özel",
+                kaldir: Math.max(1, Number(s.kaldir) || 3),
+                bekle: Math.max(0, Number(s.bekle) || 0),
+                indir: Math.max(2, Number(s.indir) || 4),
+                hedefTut: Math.max(15, Number(s.hedefTut) || 50)
+              };
+              gecenSn = 0;
+              tekrar = 0;
+              durumGuncelle();
+              if (aiNot) {
+                aiNot.textContent =
+                  "AI Tempo: " + ozelProfil.kaldir + " sn Kaldır - " + ozelProfil.bekle + " sn Bekle - " +
+                  ozelProfil.indir + " sn Negatif İndir | " + (s.neden || "");
+              }
+              return;
+            }
+          }
+        } catch (e) {}
+      }
+      if (aiNot) aiNot.textContent = "AI şu an yanıt veremedi, varsayılan profili kullanabilirsin.";
+    });
+  }
+
+  baslatBtn.addEventListener("click", function () {
+    if (zamanlayici) {
+       clearInterval(zamanlayici);
+       zamanlayici = null;
+    }
+    ekranUyanikTut(true);
+    const p = aktifProfilGetir();
+    const turSure = p.kaldir + p.bekle + p.indir;
+
+    gecenSn = 0;
+    tekrar = 0;
+    uyarildiMi = false;
+    baslatBtn.style.display = "none";
+    durdurBtn.style.display = "inline-block";
+
+    if (typeof sesliKonus === "function") sesliKonus(p.ad + " temposu başlıyor");
+    durumGuncelle();
+
+    zamanlayici = setInterval(function () {
+      const turIci = gecenSn % turSure;
+      let faz = "";
+
+      if (turIci < p.kaldir) {
+        faz = "Kaldır (" + (turIci + 1) + "/" + p.kaldir + ")";
+        tonCal(660, 0.08);
+        if (turIci === 0 && navigator.vibrate) navigator.vibrate(60);
+      } else if (turIci < p.kaldir + p.bekle) {
+        faz = "Bekle (" + (turIci - p.kaldir + 1) + "/" + p.bekle + ")";
+        tonCal(440, 0.07);
+      } else {
+        faz = "Negatif İndir (" + (turIci - p.kaldir - p.bekle + 1) + "/" + p.indir + ")";
+        tonCal(320, 0.07);
+        if (turIci === p.kaldir + p.bekle && navigator.vibrate) navigator.vibrate(35);
+      }
+
+      fazYazi.textContent = faz;
+      gecenSn++;
+
+      if (gecenSn % turSure === 0) {
+        tekrar++;
+      }
+
+      if (!uyarildiMi && gecenSn >= p.hedefTut) {
+        uyarildiMi = true;
+        if (typeof sesliKonus === "function") sesliKonus("Hedef gerilim süresi tamamlandı");
+        if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+        tempoyuDurdur();
+      }
+
+    
+
+      durumGuncelle();
+    }, 1000);
+  });
+
+  durdurBtn.addEventListener("click", tempoyuDurdur);
+  durumGuncelle();
+})();
+// 38. TEK TIKLA RIR AĞIRLIK KOÇU & JUNK VOLUME UYARISI ===
+(function () {
+  const modalKutu = document.querySelector(".antrenman-modal-kutu");
+  if (!modalKutu) return;
+
+  const rirKutu = document.createElement("div");
+  rirKutu.className = "rir-koc-kutu";
+  rirKutu.id = "rir-koc-kutu";
+  rirKutu.innerHTML =
+    "<div style=\"font-weight:600; font-size:0.92rem; color:#4ade80;\">Set Sonu RIR & Ağırlık Koçu</div>" +
+    "<div class=\"rir-butonlar\">" +
+    "<button type=\"button\" class=\"bolge-btn rir-btn-kolay\" data-rir=\"kolay\">Kolay (3+ Kaldı)</button>" +
+    "<button type=\"button\" class=\"bolge-btn rir-btn-ideal\" data-rir=\"ideal\">Tam Kıvamında (1-2)</button>" +
+    "<button type=\"button\" class=\"bolge-btn rir-btn-tukendim\" data-rir=\"tukendim\">Tükendim (0)</button>" +
+    "</div>" +
+    "<div id=\"rir-set-sayac\" style=\"font-size:0.84rem; color:#94a3b8;\">Bu oturumda kaydedilen set: 0</div>" +
+    "<div id=\"rir-tavsiye-yazi\">Set bitince yukarıdan zorluk seç, ağırlık önerisi al.</div>" +
+    "<div style=\"margin-top:8px; text-align:center;\">" +
+    "<button type=\"button\" id=\"rir-ozete-aktar-btn\" class=\"bolge-btn aktif\">Antrenmanı Günlük Özete Kaydet</button>" +
+    "</div>";
+
+  const sesliBtn = document.getElementById("modal-sesli-komut-btn");
+  if (sesliBtn && sesliBtn.parentElement && sesliBtn.parentElement.parentElement === modalKutu) {
+    modalKutu.insertBefore(rirKutu, sesliBtn.parentElement);
+  } else {
+    modalKutu.appendChild(rirKutu);
+  }
+
+  const setSayacYazi = document.getElementById("rir-set-sayac");
+  const tavsiyeYazi = document.getElementById("rir-tavsiye-yazi");
+  const ozeteAktarBtn = document.getElementById("rir-ozete-aktar-btn");
+  const butonlar = rirKutu.querySelectorAll("[data-rir]");
+
+  let toplamSet = 0;
+  let hareketSetleri = {};
+  let yapilanHareketListesi = [];
+
+  function aktifHareketAdiGetir() {
+    const baslikEl = modalKutu.querySelector("h2, h3");
+    return baslikEl ? baslikEl.textContent.trim() : "Antrenman Hareketi";
+  }
+
+  function agirlikOku() {
+    const tempoKilo = document.getElementById("tempo-agirlik-input");
+    if (tempoKilo && Number(tempoKilo.value) > 0) return Number(tempoKilo.value);
+    const modalInput = modalKutu.querySelector("input[type=\"text\"]");
+    if (modalInput && modalInput.value) {
+      const eslesme = modalInput.value.match(/\d+(\.\d+)?/);
+      if (eslesme) return Number(eslesme[0]);
+    }
+    return 0;
+  }
+
+  for (let i = 0; i < butonlar.length; i++) {
+    butonlar[i].addEventListener("click", function () {
+      const durum = this.getAttribute("data-rir");
+      const hareket = aktifHareketAdiGetir();
+      const kilo = agirlikOku();
+
+      toplamSet++;
+      hareketSetleri[hareket] = (hareketSetleri[hareket] || 0) + 1;
+      if (yapilanHareketListesi.indexOf(hareket) === -1) {
+        yapilanHareketListesi.push(hareket);
+      }
+
+      const buHareketSet = hareketSetleri[hareket];
+      setSayacYazi.textContent = "Bu oturumda toplam set: " + toplamSet + " | " + hareket + ": " + buHareketSet + ". set";
+
+      let mesaj = "";
+      if (durum === "kolay") {
+        mesaj = kilo > 0
+          ? "Hafif kaldı -> Sonraki sete " + (kilo + 2.5) + " kg dene (+2.5 kg)."
+          : "Hafif kaldı -> Sonraki sette ağırlığı 2.5 kg artır veya 2 tekrar ekle.";
+      } else if (durum === "ideal") {
+        mesaj = kilo > 0
+          ? "Tam hipertrofi bölgesi -> " + kilo + " kg ile devam et."
+          : "Tam hipertrofi bölgesi -> Aynı ağırlık ve kontrollü tempoyla devam et.";
+      } else {
+        mesaj = kilo > 0
+          ? "Tükenişe ulaştın -> Form bozulmaması için sonraki sete " + Math.max(0, Math.round(kilo * 0.9)) + " kg'a in."
+          : "Tükenişe ulaştın -> Sonraki sette kiloyu %10 düşür ve en az 2 dk dinlen.";
+      }
+
+      tavsiyeYazi.classList.remove("rir-uyari");
+      if (buHareketSet >= 5 || toplamSet >= 12) {
+        mesaj += " | JUNK VOLUME UYARISI: Bu kasta yeterli uyarı verildi, fazlası verimi düşürür.";
+        tavsiyeYazi.classList.add("rir-uyari");
+      }
+
+      tavsiyeYazi.textContent = mesaj;
+    });
+  }
+
+  if (ozeteAktarBtn) {
+    ozeteAktarBtn.addEventListener("click", function () {
+      if (toplamSet === 0) {
+        tavsiyeYazi.textContent = "Önce en az 1 set kaydetmelisin.";
+        return;
+      }
+
+      const bugun = new Date().toLocaleDateString("tr-TR");
+      let veri = JSON.parse(localStorage.getItem("gunlukAktivite") || "null");
+      if (!veri) veri = { adim: 0, hareketler: [] };
+
+      const yakilanKcal = toplamSet * 18;
+      const ad = "Antrenman (" + toplamSet + " set: " + yapilanHareketListesi.join(", ") + ")";
+      veri.hareketler.push({ ad: ad, kcal: yakilanKcal });
+
+      localStorage.setItem("sonAktiviteTarihi", bugun);
+      localStorage.setItem("gunlukAktivite", JSON.stringify(veri));
+
+      tavsiyeYazi.textContent = "Günlük Özete aktarıldı: " + toplamSet + " set (~" + yakilanKcal + " kcal).";
+      if (typeof sesliKonus === "function") sesliKonus("Antrenman günlük özete kaydedildi");
+    });
+  }
+})();
+// === 1 SANİYELİK FAVORİ ÖĞÜN ŞABLONLARI ===
+(function () {
+  const sifirlaBtn = document.getElementById("makro-sifirla-btn");
+  if (!sifirlaBtn) return;
+
+  const makroKarti = sifirlaBtn.closest(".kart, section") || sifirlaBtn.parentElement.parentElement;
+  if (!makroKarti) return;
+
+  const varsayilanSablonlar = [
+    { ad: "Yurt Kahvaltısı (3 Yumurta + Yulaf)", kcal: 520, p: 32, k: 54, y: 18 },
+    { ad: "Tavuk Pilav Ayran", kcal: 680, p: 45, k: 82, y: 16 },
+    { ad: "Ton Balıklı Sandviç", kcal: 430, p: 34, k: 44, y: 11 }
+  ];
+
+  function sablonlariGetir() {
+    const kayitli = JSON.parse(localStorage.getItem("favoriOgunSablonlari") || "null");
+    if (!kayitli) {
+      localStorage.setItem("favoriOgunSablonlari", JSON.stringify(varsayilanSablonlar));
+      return varsayilanSablonlar.slice();
+    }
+    return kayitli;
+  }
+
+  const kutu = document.createElement("div");
+  kutu.className = "favori-ogun-kutu";
+  kutu.innerHTML =
+    "<div style=\"font-weight:600; font-size:0.92rem; color:#38bdf8;\">1 Saniyelik Favori Öğünler</div>" +
+    "<div id=\"favori-ogun-liste\" class=\"favori-ogun-liste\"></div>" +
+    "<div class=\"favori-ogun-form\">" +
+    "<input id=\"fav-ad\" type=\"text\" placeholder=\"Öğün adı\" class=\"aktivite-input\" style=\"flex:1; min-width:140px;\">" +
+    "<label style=\"font-size:0.75rem; color:#94a3b8; display:flex; flex-direction:column;\">Kalori<input id=\"fav-kcal\" type=\"number\" min=\"0\" placeholder=\"kcal\" class=\"favori-kucuk-input\"></label>" +
+    "<label style=\"font-size:0.75rem; color:#4ade80; display:flex; flex-direction:column;\">Protein(g)<input id=\"fav-p\" type=\"number\" min=\"0\" placeholder=\"Prot\" class=\"favori-kucuk-input\"></label>" +
+    "<label style=\"font-size:0.75rem; color:#facc15; display:flex; flex-direction:column;\">Karb(g)<input id=\"fav-k\" type=\"number\" min=\"0\" placeholder=\"Karb\" class=\"favori-kucuk-input\"></label>" +
+    "<label style=\"font-size:0.75rem; color:#a78bfa; display:flex; flex-direction:column;\">Yağ(g)<input id=\"fav-y\" type=\"number\" min=\"0\" placeholder=\"Yağ\" class=\"favori-kucuk-input\"></label>" +
+    "<button id=\"fav-ai-doldur-btn\" type=\"button\" class=\"bolge-btn\">AI Doldur</button>" +
+    "<button id=\"fav-kaydet-btn\" type=\"button\" class=\"bolge-btn aktif\">Şablon Ekle</button>" +
+    "</div>" +
+    "<div id=\"fav-durum\" style=\"font-size:0.82rem; color:#4ade80; margin-top:6px;\"></div>";
+
+  makroKarti.appendChild(kutu);
+
+  const listeEl = document.getElementById("favori-ogun-liste");
+  const durumEl = document.getElementById("fav-durum");
+  const kaydetBtn = document.getElementById("fav-kaydet-btn");
+
+function makroCubuklariniYenile(eklenen) {
+    const mevcut = JSON.parse(localStorage.getItem("gunlukMakrolar") || '{"kalori":0,"protein":0,"karb":0,"yag":0,"ogunler":[]}');
+    const ogunler = Array.isArray(mevcut.ogunler) ? mevcut.ogunler : [];
+
+    ogunler.push({
+      ad: eklenen.ad,
+      isim: eklenen.ad,
+      kcal: eklenen.kcal,
+      kalori: eklenen.kcal,
+      p: eklenen.p,
+      protein: eklenen.p,
+      k: eklenen.k,
+      karb: eklenen.k,
+      y: eklenen.y,
+      yag: eklenen.y
+    });
+
+    const yeni = {
+      kalori: (Number(mevcut.kalori) || 0) + eklenen.kcal,
+      protein: (Number(mevcut.protein) || 0) + eklenen.p,
+      karb: (Number(mevcut.karb) || 0) + eklenen.k,
+      yag: (Number(mevcut.yag) || 0) + eklenen.y,
+      ogunler: ogunler
+    };
+    localStorage.setItem("gunlukMakrolar", JSON.stringify(yeni));
+
+    if (typeof makroCubuklariCiz === "function") {
+      makroCubuklariCiz();
+    }
+    if (typeof ogunListesiniCiz === "function") {
+      ogunListesiniCiz();
+    }
+  }
+  
+  function listeyiCiz() {
+    const sablonlar = sablonlariGetir();
+    listeEl.innerHTML = "";
+
+    sablonlar.forEach(function (s, index) {
+      const cip = document.createElement("div");
+      cip.className = "favori-ogun-cip";
+      cip.innerHTML =
+        "<span>+ " + s.ad + " (" + s.kcal + " kcal, " + s.p + "g P)</span>" +
+        "<span class=\"favori-ogun-sil\" title=\"Sil\">×</span>";
+
+      cip.addEventListener("click", function (e) {
+        if (e.target.classList.contains("favori-ogun-sil")) {
+          const guncel = sablonlariGetir();
+          guncel.splice(index, 1);
+          localStorage.setItem("favoriOgunSablonlari", JSON.stringify(guncel));
+          listeyiCiz();
+          return;
+        }
+        makroCubuklariniYenile(s);
+        durumEl.textContent = s.ad + " eklendi (+" + s.kcal + " kcal, +" + s.p + "g protein).";
+      });
+
+      listeEl.appendChild(cip);
+    });
+  }
+
+  if (kaydetBtn) {
+    kaydetBtn.addEventListener("click", function () {
+      const ad = document.getElementById("fav-ad").value.trim();
+      const kcal = parseInt(document.getElementById("fav-kcal").value, 10) || 0;
+      const p = parseInt(document.getElementById("fav-p").value, 10) || 0;
+      const k = parseInt(document.getElementById("fav-k").value, 10) || 0;
+      const y = parseInt(document.getElementById("fav-y").value, 10) || 0;
+
+      if (!ad || kcal <= 0) {
+        durumEl.textContent = "Öğün adı ve kalori girmelisin.";
+        return;
+      }
+
+      const guncel = sablonlariGetir();
+      guncel.push({ ad: ad, kcal: kcal, p: p, k: k, y: y });
+      localStorage.setItem("favoriOgunSablonlari", JSON.stringify(guncel));
+
+      document.getElementById("fav-ad").value = "";
+      document.getElementById("fav-kcal").value = "";
+      document.getElementById("fav-p").value = "";
+      document.getElementById("fav-k").value = "";
+      document.getElementById("fav-y").value = "";
+      durumEl.textContent = ad + " şablonlara kaydedildi.";
+      listeyiCiz();
+    });
+  }
+
+  listeyiCiz();
 })();
