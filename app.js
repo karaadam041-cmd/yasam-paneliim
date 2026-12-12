@@ -4069,20 +4069,22 @@ if (makroSifirlaBtn) {
       sensorBtn.textContent = "Adım Sayar Açık (Durdur)";
     });
   }
+  ekraniGuncelle();
+})();
   // 36. 4 SEKMELİ TEMİZ MENÜ SİSTEMİ
 (function () {
   const cubuk = document.getElementById("sekme-cubugu");
   if (!cubuk) return;
 
-  const butonlar = cubuk.querySelectorAll(".sekme-btn");
-  const hamCocuklar = document.querySelectorAll("main > *, footer > *");
+  const butonlar = cubuk.querySelectorAll(".alt-sekme-btn");
+  const adaylar = document.querySelectorAll("main section, main .kart, body > .kart, footer > *");
   const bolumler = [];
 
-  for (let i = 0; i < hamCocuklar.length; i++) {
-    const el = hamCocuklar[i];
-    const tag = el.tagName ? el.tagName.toLowerCase() : "";
-    if (tag === "script" || tag === "style" || tag === "nav") continue;
+  for (let i = 0; i < adaylar.length; i++) {
+    const el = adaylar[i];
     if (el.id === "antrenman-modali" || el.id === "sekme-cubugu") continue;
+    if (el.closest("#antrenman-modali") || el.closest("header")) continue;
+    if (el.parentElement && el.parentElement.closest("section, .kart")) continue;
     bolumler.push(el);
   }
 
@@ -4167,6 +4169,4 @@ if (makroSifirlaBtn) {
 
   const kayitliSekme = localStorage.getItem("aktifSekme") || "bugun";
   sekmeAc(kayitliSekme);
-})();
-  ekraniGuncelle();
 })();
