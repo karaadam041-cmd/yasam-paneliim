@@ -381,6 +381,43 @@
   <div id="gunluk-gecmis-liste" class="nabiz-gecmis"></div>
 </section>
 
+ <section class="kart" id="gunluk-aktivite-bolumu">
+  <h2>Günlük Adım, Kalori & Aktivite Özeti</h2>
+  <p class="aciklama">Günlük adımlarını, yaptığın antrenmanı ve yaktığın tahmini kaloriyi tek yerde özetler.</p>
+
+  <div class="aktivite-kontrol">
+    <button id="adim-sensor-btn" class="bolge-btn aktif" type="button">Canlı Adım Sayarı Aç</button>
+    <button id="adim-ekle-1000" class="bolge-btn" type="button">+1.000 Adım</button>
+    <button id="adim-ekle-2500" class="bolge-btn" type="button">+2.500 Adım</button>
+    <input id="adim-manuel-input" type="number" min="0" placeholder="Adım yaz (örn. 6500)" class="aktivite-input">
+    <button id="adim-manuel-btn" class="bolge-btn" type="button">Ayarla</button>
+  </div>
+
+  <div class="aktivite-kontrol">
+    <input id="aktivite-hareket-input" type="text" placeholder="Ekstra hareket / kardiyo (örn. 20 dk koşu, 3x15 barfiks)" class="aktivite-input aktivite-genis">
+    <input id="aktivite-kalori-input" type="number" min="0" placeholder="Tahmini kcal (örn. 180)" class="aktivite-input">
+    <button id="aktivite-hareket-ekle-btn" class="bolge-btn aktif" type="button">Hareketi Kaydet</button>
+  </div>
+
+  <div class="aktivite-kartlar">
+    <div class="aktivite-kutu">
+      <div class="aktivite-etiket">Bugünkü Adım</div>
+      <div id="aktivite-adim-sayi" class="aktivite-deger">0</div>
+    </div>
+    <div class="aktivite-kutu">
+      <div class="aktivite-etiket">Yakılan Kalori</div>
+      <div id="aktivite-yakilan-kcal" class="aktivite-deger">0 kcal</div>
+    </div>
+    <div class="aktivite-kutu">
+      <div class="aktivite-etiket">Net Kalori (Alınan - Yakılan)</div>
+      <div id="aktivite-net-kcal" class="aktivite-deger">0 kcal</div>
+    </div>
+  </div>
+
+  <div id="aktivite-gunluk-hikaye" class="gunluk-sonuc"></div>
+  <div id="aktivite-gecmis-liste" class="nabiz-gecmis"></div>
+</section>
+
   </main>
  
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>

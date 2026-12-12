@@ -2940,7 +2940,7 @@ if (makroSifirlaBtn) {
     if (typeof bugunkuOgunleriCiz === "function") bugunkuOgunleriCiz();
   });
 }
-// === KAMERADAN NABIZ SENSÖRÜ (PPG) ===
+// 30. KAMERADAN NABIZ SENSÖRÜ (PPG) ===
 (function () {
   const baslatBtn = document.getElementById("nabiz-baslat-btn");
   const durdurBtn = document.getElementById("nabiz-durdur-btn");
@@ -3166,7 +3166,7 @@ if (makroSifirlaBtn) {
 
   nabizGecmisiniCiz();
 })();
-// === TEMASSIZ REFLEKS ARENASI & EL JEST MOTORU ===
+// 31. TEMASSIZ REFLEKS ARENASI & EL JEST MOTORU ===
 (function () {
   const baslatBtn = document.getElementById("refleks-baslat-btn");
   const durdurBtn = document.getElementById("refleks-durdur-btn");
@@ -3405,7 +3405,7 @@ if (makroSifirlaBtn) {
 
   gecmisiCiz();
 })();
-// === TEMASSIZ EL HAREKETİ ANTRENMAN KUMANDASI ===
+// 32. TEMASSIZ EL HAREKETİ ANTRENMAN KUMANDASI ===
 (function () {
   const kumandaBtn = document.getElementById("jest-kumanda-btn");
   const durumYazi = document.getElementById("jest-kumanda-durum");
@@ -3558,7 +3558,7 @@ if (makroSifirlaBtn) {
     }
   });
 })();
-// === MİKROFONLU NEFES & TOPARLANMA KOÇU (WEB AUDIO API) ===
+// 33. MİKROFONLU NEFES & TOPARLANMA KOÇU (WEB AUDIO API) ===
 (function () {
   const modSec = document.getElementById("nefes-mod-sec");
   const baslatBtn = document.getElementById("nefes-baslat-btn");
@@ -3716,7 +3716,7 @@ if (makroSifirlaBtn) {
 
   durdurBtn.addEventListener("click", seansiDurdur);
 })();
-// === 15 SANİYELİK SESLİ GÜNLÜK & ENERJİ ANALİZİ ===
+// 34. 15 SANİYELİK SESLİ GÜNLÜK & ENERJİ ANALİZİ ===
 (function () {
   const kayitBtn = document.getElementById("gunluk-kayit-btn");
   const analizBtn = document.getElementById("gunluk-analiz-btn");
@@ -3885,4 +3885,190 @@ if (makroSifirlaBtn) {
   });
 
   gecmisiCiz();
+})();
+// 35. GÜNLÜK ADIM, KALORİ & AKTİVİTE ÖZETİ ===
+(function () {
+  const sensorBtn = document.getElementById("adim-sensor-btn");
+  const ekle1000Btn = document.getElementById("adim-ekle-1000");
+  const ekle2500Btn = document.getElementById("adim-ekle-2500");
+  const manuelInput = document.getElementById("adim-manuel-input");
+  const manuelBtn = document.getElementById("adim-manuel-btn");
+
+  const hareketInput = document.getElementById("aktivite-hareket-input");
+  const kaloriInput = document.getElementById("aktivite-kalori-input");
+  const hareketEkleBtn = document.getElementById("aktivite-hareket-ekle-btn");
+
+  const adimYazi = document.getElementById("aktivite-adim-sayi");
+  const yakilanYazi = document.getElementById("aktivite-yakilan-kcal");
+  const netYazi = document.getElementById("aktivite-net-kcal");
+  const hikayeKutu = document.getElementById("aktivite-gunluk-hikaye");
+  const gecmisListe = document.getElementById("aktivite-gecmis-liste");
+
+  if (!adimYazi || !hikayeKutu) return;
+
+  const bugunTarih = new Date().toLocaleDateString("tr-TR");
+  let sensorAktif = false;
+  let sonAdimZamani = 0;
+
+  function veriyiGetir() {
+    const kayitliTarih = localStorage.getItem("sonAktiviteTarihi");
+    let veri = JSON.parse(localStorage.getItem("gunlukAktivite") || "null");
+
+    if (!veri) {
+      veri = { adim: 0, hareketler: [] };
+    }
+
+    if (kayitliTarih && kayitliTarih !== bugunTarih) {
+      const gecmis = JSON.parse(localStorage.getItem("aktiviteGecmisi") || "[]");
+      const ozet = hesapla(veri);
+      gecmis.push({
+        tarih: kayitliTarih,
+        adim: veri.adim,
+        yakilan: ozet.toplamYakilan,
+        hareketSayisi: veri.hareketler.length
+      });
+      localStorage.setItem("aktiviteGecmisi", JSON.stringify(gecmis.slice(-14)));
+      veri = { adim: 0, hareketler: [] };
+      localStorage.setItem("gunlukAktivite", JSON.stringify(veri));
+    }
+
+    localStorage.setItem("sonAktiviteTarihi", bugunTarih);
+    return veri;
+  }
+
+  function hesapla(veri) {
+    const hedef = JSON.parse(localStorage.getItem("makroHedefleri") || "{}");
+    const kilo = Number(hedef.kilo) > 0 ? Number(hedef.kilo) : 70;
+    const makrolar = JSON.parse(localStorage.getItem("gunlukMakrolar") || "{}");
+    const alinanKcal = Number(makrolar.kalori) || 0;
+
+    const adimKcal = Math.round(veri.adim * 0.00057 * kilo);
+    let ekstraKcal = 0;
+    for (let i = 0; i < veri.hareketler.length; i++) {
+      ekstraKcal += Number(veri.hareketler[i].kcal) || 0;
+    }
+
+    const tamamlanan = JSON.parse(localStorage.getItem("tamamlananSporlar") || "[]");
+    const sporKcal = tamamlanan.length > 0 ? 150 : 0;
+    const toplamYakilan = adimKcal + ekstraKcal + sporKcal;
+
+    return {
+      kilo: kilo,
+      adimKcal: adimKcal,
+      ekstraKcal: ekstraKcal,
+      sporKcal: sporKcal,
+      toplamYakilan: toplamYakilan,
+      alinanKcal: alinanKcal,
+      netKcal: alinanKcal - toplamYakilan,
+      tamamlananGunSayisi: tamamlanan.length
+    };
+  }
+
+  function ekraniGuncelle() {
+    const veri = veriyiGetir();
+    const ozet = hesapla(veri);
+
+    adimYazi.textContent = veri.adim.toLocaleString("tr-TR");
+    yakilanYazi.textContent = ozet.toplamYakilan + " kcal";
+    netYazi.textContent = ozet.netKcal + " kcal";
+
+    let hareketMetni = "Henüz ekstra hareket eklenmedi";
+    if (veri.hareketler.length > 0) {
+      const isimler = veri.hareketler.map(function (h) {
+        return h.ad + " (" + h.kcal + " kcal)";
+      });
+      hareketMetni = isimler.join(", ");
+    }
+
+    hikayeKutu.innerHTML =
+      "<strong>Bugün Neler Oldu (" + bugunTarih + "):</strong><br>" +
+      "Bugün <strong>" + veri.adim.toLocaleString("tr-TR") + " adım</strong> yürüdün (~" + ozet.adimKcal + " kcal). " +
+      "Haftalık planda işaretli <strong>" + ozet.tamamlananGunSayisi + " gün</strong> antrenman kaydın var. " +
+      "Ekstra hareketler: <strong>" + hareketMetni + "</strong>.<br>" +
+      "Toplam tahmini yakım: <strong>" + ozet.toplamYakilan + " kcal</strong> | " +
+      "Bugün alınan: <strong>" + ozet.alinanKcal + " kcal</strong>.";
+
+    const gecmis = JSON.parse(localStorage.getItem("aktiviteGecmisi") || "[]");
+    gecmisListe.innerHTML = "";
+    gecmis.slice(-5).reverse().forEach(function (g) {
+      const satir = document.createElement("div");
+      satir.textContent = g.tarih + " - " + g.adim + " adım | Yakılan: " + g.yakilan + " kcal | Hareket: " + g.hareketSayisi;
+      gecmisListe.appendChild(satir);
+    });
+  }
+
+  function adimEkle(miktar) {
+    const veri = veriyiGetir();
+    veri.adim = Math.max(0, veri.adim + miktar);
+    localStorage.setItem("gunlukAktivite", JSON.stringify(veri));
+    ekraniGuncelle();
+  }
+
+  if (ekle1000Btn) ekle1000Btn.addEventListener("click", function () { adimEkle(1000); });
+  if (ekle2500Btn) ekle2500Btn.addEventListener("click", function () { adimEkle(2500); });
+
+  if (manuelBtn && manuelInput) {
+    manuelBtn.addEventListener("click", function () {
+      const yeniAdim = parseInt(manuelInput.value, 10);
+      if (isNaN(yeniAdim) || yeniAdim < 0) return;
+      const veri = veriyiGetir();
+      veri.adim = yeniAdim;
+      localStorage.setItem("gunlukAktivite", JSON.stringify(veri));
+      manuelInput.value = "";
+      ekraniGuncelle();
+    });
+  }
+
+  if (hareketEkleBtn && hareketInput && kaloriInput) {
+    hareketEkleBtn.addEventListener("click", function () {
+      const ad = hareketInput.value.trim();
+      const kcal = parseInt(kaloriInput.value, 10) || 0;
+      if (!ad) return;
+      const veri = veriyiGetir();
+      veri.hareketler.push({ ad: ad, kcal: kcal });
+      localStorage.setItem("gunlukAktivite", JSON.stringify(veri));
+      hareketInput.value = "";
+      kaloriInput.value = "";
+      ekraniGuncelle();
+    });
+  }
+
+  function ivmeDinle(olay) {
+    if (!sensorAktif) return;
+    const ivme = olay.accelerationIncludingGravity;
+    if (!ivme) return;
+    const buyukluk = Math.sqrt((ivme.x || 0) * (ivme.x || 0) + (ivme.y || 0) * (ivme.y || 0) + (ivme.z || 0) * (ivme.z || 0));
+    const fark = Math.abs(buyukluk - 9.81);
+    const simdi = Date.now();
+    if (fark > 2.3 && simdi - sonAdimZamani > 360) {
+      sonAdimZamani = simdi;
+      adimEkle(1);
+    }
+  }
+
+  if (sensorBtn) {
+    sensorBtn.addEventListener("click", async function () {
+      if (sensorAktif) {
+        sensorAktif = false;
+        window.removeEventListener("devicemotion", ivmeDinle);
+        sensorBtn.textContent = "Canlı Adım Sayarı Aç";
+        return;
+      }
+
+      if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
+        try {
+          const izin = await DeviceMotionEvent.requestPermission();
+          if (izin !== "granted") return;
+        } catch (e) {
+          return;
+        }
+      }
+
+      sensorAktif = true;
+      window.addEventListener("devicemotion", ivmeDinle);
+      sensorBtn.textContent = "Adım Sayar Açık (Durdur)";
+    });
+  }
+
+  ekraniGuncelle();
 })();
