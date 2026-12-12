@@ -316,6 +316,71 @@
   <div id="nabiz-gecmis-liste" class="nabiz-gecmis"></div>
 </section>
 
+<section class="kart" id="refleks-bolumu">
+  <h2>Temassız Refleks & Sinir Sistemi Arenası</h2>
+  <p class="aciklama">Kameraya karşı işaret parmağınla havadan hedeflere dokun (10 hedef). Reaksiyon süren nöromüsküler yorgunluğunu ölçer.</p>
+
+  <div class="refleks-kontrol">
+    <button id="refleks-baslat-btn" class="bolge-btn aktif" type="button">Testi Başlat (10 Hedef)</button>
+    <button id="refleks-durdur-btn" class="bolge-btn" type="button" style="display:none;">Durdur</button>
+  </div>
+
+  <div class="refleks-sahne">
+    <video id="refleks-video" playsinline muted style="display:none;"></video>
+    <canvas id="refleks-tuval" width="640" height="420"></canvas>
+  </div>
+
+  <div class="refleks-sonuclar">
+    <span id="refleks-ort-yazi">Ortalama: -- ms</span>
+    <span id="refleks-eniyi-yazi">En İyi: -- ms</span>
+    <span id="refleks-jest-yazi">Jest: Bekleniyor</span>
+  </div>
+  <div id="refleks-durum-yazi" class="aciklama">Test başlatılmadı.</div>
+  <div id="refleks-gecmis-liste" class="nabiz-gecmis"></div>
+</section>
+
+ <section class="kart" id="nefes-bolumu">
+  <h2>Mikrofonlu Nefes & Toparlanma Koçu</h2>
+  <p class="aciklama">Web Audio API ile nefes şiddetini canlı takip ederek nabzını ve stresini düşür.</p>
+
+  <div class="nefes-kontrol">
+    <select id="nefes-mod-sec" class="nefes-secim">
+      <option value="box">Set Arası & Odak (4-4-4-4)</option>
+      <option value="478">Antrenman Sonrası Nabız Düşürme (4-7-8)</option>
+    </select>
+      <option value="box">Box Breathing (4-4-4-4 Odak)</option>
+      <option value="478">4-7-8 (Nabız Düşürme / Uyku)</option>
+    </select>
+    <button id="nefes-baslat-btn" class="bolge-btn aktif" type="button">Seansı Başlat</button>
+    <button id="nefes-durdur-btn" class="bolge-btn" type="button" style="display:none;">Durdur</button>
+  </div>
+
+  <div class="nefes-sahne">
+    <canvas id="nefes-tuval" width="560" height="220"></canvas>
+  </div>
+
+  <div class="nefes-bilgi">
+    <span id="nefes-faz-yazi">Hazır</span>
+    <span id="nefes-tur-yazi">Tamamlanan Tur: 0</span>
+  </div>
+</section>
+
+<section class="kart" id="sesli-gunluk-bolumu">
+  <h2>15 Saniyelik Sesli Günlük & Enerji Analizi</h2>
+  <p class="aciklama">Mikrofona basıp gününü/enerjini anlat (veya sessizsen yaz). AI enerji ve stres puanını çıkarsın.</p>
+
+  <div class="gunluk-kontrol">
+    <button id="gunluk-kayit-btn" class="bolge-btn aktif" type="button">15 Sn Sesli Anlat</button>
+    <button id="gunluk-analiz-btn" class="bolge-btn" type="button">AI ile Analiz Et & Kaydet</button>
+    <span id="gunluk-sayac-yazi" class="aciklama">Hazır</span>
+  </div>
+
+  <textarea id="gunluk-metin" rows="3" placeholder="Konuşman buraya yazılacak (istersen elle de yazabilirsin)..."></textarea>
+
+  <div id="gunluk-sonuc-kutu" class="gunluk-sonuc" style="display:none;"></div>
+  <div id="gunluk-gecmis-liste" class="nabiz-gecmis"></div>
+</section>
+
   </main>
  
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -368,6 +433,13 @@
     <div style="display: flex; justify-content: space-between; gap: 10px; margin-top: 18px;">
       <button type="button" id="modal-onceki-btn" class="bolge-btn" style="flex: 1;">← Önceki</button>
       <button type="button" id="modal-sonraki-btn" class="bolge-btn aktif" style="flex: 2;">Sonraki Hareket →</button>
+      <div class="jest-kumanda-kutu" style="margin-top: 10px; text-align: center;">
+  <button id="jest-kumanda-btn" class="bolge-btn" type="button">El Kumandası: Kapalı</button>
+  <div id="jest-kumanda-durum" style="font-size: 0.82rem; color: #94a3b8; margin-top: 6px;">
+    Açık El: Sonraki | 2 Parmak: Önceki | Yumruk: Sayaç/Dinlen
+  </div>
+  <video id="jest-video" playsinline muted style="display:none;"></video>
+</div>
     </div>
 
     <div style="margin-top: 12px; text-align: center;">
@@ -380,6 +452,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
+   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>

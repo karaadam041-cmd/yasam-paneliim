@@ -2965,6 +2965,7 @@ if (makroSifirlaBtn) {
   let tepeAraliklari = [];
   let sonTepeZamani = 0;
   let sonBpm = 0;
+  let baslangicZamani = 0;
 
   function nabizGecmisiniCiz() {
     const kayitlar = JSON.parse(localStorage.getItem("nabizKayitlari") || "[]");
@@ -3033,46 +3034,62 @@ if (makroSifirlaBtn) {
         hamVeri = [];
         temizDalga = [];
         tepeAraliklari = [];
+        baslangicZamani = Date.now();
       } else {
-        durumYazi.textContent = "Sinyal okunuyor, sabit tut...";
         hamVeri.push(rOrt);
-        if (hamVeri.length > 15) hamVeri.shift();
+        if (hamVeri.length > 22) hamVeri.shift();
 
-        let toplam = 0;
-        for (let j = 0; j < hamVeri.length; j++) toplam += hamVeri[j];
-        const taban = toplam / hamVeri.length;
-        const sinyal = rOrt - taban;
+        if (hamVeri.length >= 6) {
+          let tabanTop = 0;
+          for (let j = 0; j < hamVeri.length; j++) tabanTop += hamVeri[j];
+          const taban = tabanTop / hamVeri.length;
 
-        temizDalga.push(sinyal);
-        if (temizDalga.length > 120) temizDalga.shift();
+          const son4 = hamVeri.slice(-4);
+          let yumusakTop = 0;
+          for (let m = 0; m < son4.length; m++) yumusakTop += son4[m];
+          const yumusak = yumusakTop / son4.length;
 
-        const n = temizDalga.length;
-        if (n >= 4) {
-          const s2 = temizDalga[n - 3];
-          const s1 = temizDalga[n - 2];
-          const s0 = temizDalga[n - 1];
+          const sinyal = yumusak - taban;
+          temizDalga.push(sinyal);
+          if (temizDalga.length > 120) temizDalga.shift();
+
           const simdi = Date.now();
+          if (simdi - baslangicZamani < 2000) {
+            durumYazi.textContent = "Işık dengeleniyor, parmağını sabit tut...";
+          } else {
+            durumYazi.textContent = sonBpm > 0 ? bolgeBul(sonBpm) : "Nabız hesaplanıyor...";
 
-          if (s1 > s2 && s1 > s0 && s1 > 0.15) {
-            const fark = simdi - sonTepeZamani;
-            if (fark > 350 && fark < 1500) {
-              tepeAraliklari.push(fark);
-              if (tepeAraliklari.length > 6) tepeAraliklari.shift();
+            const pencere = temizDalga.slice(-45);
+            const tepeMax = Math.max.apply(null, pencere);
+            const dinamikEsik = Math.max(0.12, tepeMax * 0.55);
 
-              if (tepeAraliklari.length >= 3) {
-                let aralikTop = 0;
-                for (let k = 0; k < tepeAraliklari.length; k++) aralikTop += tepeAraliklari[k];
-                const ortAralik = aralikTop / tepeAraliklari.length;
-                sonBpm = Math.round(60000 / ortAralik);
-                bpmYazi.textContent = sonBpm + " BPM";
-                durumYazi.textContent = bolgeBul(sonBpm);
-                kaydetBtn.style.display = "inline-block";
+            const n = temizDalga.length;
+            if (n >= 4) {
+              const s2 = temizDalga[n - 3];
+              const s1 = temizDalga[n - 2];
+              const s0 = temizDalga[n - 1];
+
+              if (s1 > s2 && s1 > s0 && s1 > dinamikEsik) {
+                const fark = simdi - sonTepeZamani;
+                if (fark > 420 && fark < 1500) {
+                  tepeAraliklari.push(fark);
+                  if (tepeAraliklari.length > 7) tepeAraliklari.shift();
+
+                  if (tepeAraliklari.length >= 4) {
+                    const sirali = tepeAraliklari.slice().sort(function (a, b) { return a - b; });
+                    const ortanca = sirali[Math.floor(sirali.length / 2)];
+                    sonBpm = Math.round(60000 / ortanca);
+                    bpmYazi.textContent = sonBpm + " BPM";
+                    durumYazi.textContent = bolgeBul(sonBpm);
+                    kaydetBtn.style.display = "inline-block";
+                  }
+                }
+                sonTepeZamani = simdi;
               }
             }
-            sonTepeZamani = simdi;
           }
+          grafigiCiz();
         }
-        grafigiCiz();
       }
     }
 
@@ -3117,6 +3134,7 @@ if (makroSifirlaBtn) {
       tepeAraliklari = [];
       sonTepeZamani = 0;
       sonBpm = 0;
+      baslangicZamani = Date.now();
       aktifMi = true;
 
       baslatBtn.style.display = "none";
@@ -3147,4 +3165,724 @@ if (makroSifirlaBtn) {
   });
 
   nabizGecmisiniCiz();
+})();
+// === TEMASSIZ REFLEKS ARENASI & EL JEST MOTORU ===
+(function () {
+  const baslatBtn = document.getElementById("refleks-baslat-btn");
+  const durdurBtn = document.getElementById("refleks-durdur-btn");
+  const video = document.getElementById("refleks-video");
+  const tuval = document.getElementById("refleks-tuval");
+  const ortYazi = document.getElementById("refleks-ort-yazi");
+  const enIyiYazi = document.getElementById("refleks-eniyi-yazi");
+  const jestYazi = document.getElementById("refleks-jest-yazi");
+  const durumYazi = document.getElementById("refleks-durum-yazi");
+  const gecmisListe = document.getElementById("refleks-gecmis-liste");
+
+  if (!baslatBtn || !video || !tuval) return;
+
+  const ctx = tuval.getContext("2d");
+  let handsModel = null;
+  let akis = null;
+  let animasyonId = null;
+  let aktifMi = false;
+
+  let hedef = null;
+  let hedefBaslangic = 0;
+  let reaksiyonlar = [];
+  const toplamHedef = 10;
+
+  function bipSesiCal() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const sesCtx = new AudioCtx();
+      const osc = sesCtx.createOscillator();
+      const gain = sesCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = 880;
+      gain.gain.value = 0.08;
+      osc.connect(gain);
+      gain.connect(sesCtx.destination);
+      osc.start();
+      osc.stop(sesCtx.currentTime + 0.08);
+    } catch (e) {}
+  }
+
+  function gecmisiCiz() {
+    const kayitlar = JSON.parse(localStorage.getItem("refleksKayitlari") || "[]");
+    gecmisListe.innerHTML = "";
+    kayitlar.slice(-5).reverse().forEach(function (k) {
+      const satir = document.createElement("div");
+      satir.textContent = k.tarih + " - Ort: " + k.ort + " ms (En iyi: " + k.enIyi + " ms) - " + k.durum;
+      gecmisListe.appendChild(satir);
+    });
+  }
+
+  function jestAlgila(noktalar) {
+    let acikParmak = 0;
+    if (noktalar[8].y < noktalar[6].y) acikParmak++;
+    if (noktalar[12].y < noktalar[10].y) acikParmak++;
+    if (noktalar[16].y < noktalar[14].y) acikParmak++;
+    if (noktalar[20].y < noktalar[18].y) acikParmak++;
+
+    if (acikParmak === 0) return "Yumruk";
+    if (acikParmak === 2) return "2 Parmak";
+    if (acikParmak >= 4) return "Açık El";
+    return acikParmak + " Parmak";
+  }
+
+  function yeniHedefOlustur() {
+    const marj = 65;
+    hedef = {
+      x: marj + Math.random() * (tuval.width - marj * 2),
+      y: marj + Math.random() * (tuval.height - marj * 2),
+      r: 30
+    };
+    hedefBaslangic = performance.now();
+  }
+
+  function sinirDurumuBul(ort) {
+    if (ort < 550) return "Sinir Sistemi Çok Keskin";
+    if (ort < 850) return "Normal Hazırlık";
+    return "Yorgunluk Belirtisi";
+  }
+
+  function testiBitir() {
+    durdur();
+    if (reaksiyonlar.length === 0) return;
+
+    let toplam = 0;
+    let enIyi = reaksiyonlar[0];
+    for (let i = 0; i < reaksiyonlar.length; i++) {
+      toplam += reaksiyonlar[i];
+      if (reaksiyonlar[i] < enIyi) enIyi = reaksiyonlar[i];
+    }
+    const ort = Math.round(toplam / reaksiyonlar.length);
+    const durum = sinirDurumuBul(ort);
+
+    ortYazi.textContent = "Ortalama: " + ort + " ms";
+    enIyiYazi.textContent = "En İyi: " + enIyi + " ms";
+    durumYazi.textContent = "Test bitti! Durum: " + durum;
+
+    const kayitlar = JSON.parse(localStorage.getItem("refleksKayitlari") || "[]");
+    const simdi = new Date();
+    const tarih = simdi.toLocaleDateString("tr-TR") + " " + simdi.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+    kayitlar.push({ tarih: tarih, ort: ort, enIyi: enIyi, durum: durum });
+    localStorage.setItem("refleksKayitlari", JSON.stringify(kayitlar));
+    gecmisiCiz();
+  }
+
+  function sonuclariIsle(sonuclar) {
+    if (!aktifMi) return;
+
+    const w = tuval.width;
+    const h = tuval.height;
+
+    ctx.save();
+    ctx.clearRect(0, 0, w, h);
+    ctx.translate(w, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(sonuclar.image, 0, 0, w, h);
+    ctx.restore();
+
+    if (hedef) {
+      ctx.beginPath();
+      ctx.arc(hedef.x, hedef.y, hedef.r, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(56, 189, 248, 0.35)";
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "#38bdf8";
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 16px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText((reaksiyonlar.length + 1) + "/" + toplamHedef, hedef.x, hedef.y);
+    }
+
+    if (sonuclar.multiHandLandmarks && sonuclar.multiHandLandmarks.length > 0) {
+      const noktalar = sonuclar.multiHandLandmarks[0];
+      const isaretUcu = noktalar[8];
+      const parmakX = (1 - isaretUcu.x) * w;
+      const parmakY = isaretUcu.y * h;
+
+      ctx.beginPath();
+      ctx.arc(parmakX, parmakY, 12, 0, Math.PI * 2);
+      ctx.fillStyle = "#4ade80";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#ffffff";
+      ctx.stroke();
+
+      jestYazi.textContent = "Jest: " + jestAlgila(noktalar);
+
+      if (hedef) {
+        const mesafe = Math.hypot(parmakX - hedef.x, parmakY - hedef.y);
+        if (mesafe <= hedef.r + 14) {
+          const gecenSure = Math.round(performance.now() - hedefBaslangic);
+          reaksiyonlar.push(gecenSure);
+          bipSesiCal();
+          durumYazi.textContent = "Son dokunuş: " + gecenSure + " ms (" + reaksiyonlar.length + "/" + toplamHedef + ")";
+
+          if (reaksiyonlar.length >= toplamHedef) {
+            testiBitir();
+            return;
+          } else {
+            yeniHedefOlustur();
+          }
+        }
+      }
+    } else {
+      jestYazi.textContent = "Jest: El aranıyor...";
+    }
+  }
+
+  async function kareDongusu() {
+    if (!aktifMi) return;
+    if (video.readyState >= 2 && handsModel) {
+      await handsModel.send({ image: video });
+    }
+    animasyonId = requestAnimationFrame(kareDongusu);
+  }
+
+  function durdur() {
+    aktifMi = false;
+    if (animasyonId) cancelAnimationFrame(animasyonId);
+    if (akis) {
+      akis.getTracks().forEach(function (t) { t.stop(); });
+      akis = null;
+    }
+    baslatBtn.style.display = "inline-block";
+    durdurBtn.style.display = "none";
+  }
+
+  baslatBtn.addEventListener("click", async function () {
+    if (typeof window.Hands !== "function") {
+      durumYazi.textContent = "MediaPipe Hands yüklenemedi, index.html script etiketini kontrol et.";
+      return;
+    }
+
+    try {
+      durumYazi.textContent = "Kamera ve el modeli hazırlanıyor...";
+      akis = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 420 } }
+      });
+      video.srcObject = akis;
+      await video.play();
+
+      if (!handsModel) {
+        handsModel = new window.Hands({
+          locateFile: function (dosya) {
+            return "https://cdn.jsdelivr.net/npm/@mediapipe/hands/" + dosya;
+          }
+        });
+        handsModel.setOptions({
+          maxNumHands: 1,
+          modelComplexity: 1,
+          minDetectionConfidence: 0.6,
+          minTrackingConfidence: 0.6
+        });
+        handsModel.onResults(sonuclariIsle);
+      }
+
+      reaksiyonlar = [];
+      ortYazi.textContent = "Ortalama: -- ms";
+      enIyiYazi.textContent = "En İyi: -- ms";
+      aktifMi = true;
+      baslatBtn.style.display = "none";
+      durdurBtn.style.display = "inline-block";
+      yeniHedefOlustur();
+      kareDongusu();
+    } catch (hata) {
+      durumYazi.textContent = "Kamera açılamadı: " + hata.message;
+    }
+  });
+
+  durdurBtn.addEventListener("click", function () {
+    durdur();
+    durumYazi.textContent = "Test durduruldu.";
+  });
+
+  gecmisiCiz();
+})();
+// === TEMASSIZ EL HAREKETİ ANTRENMAN KUMANDASI ===
+(function () {
+  const kumandaBtn = document.getElementById("jest-kumanda-btn");
+  const durumYazi = document.getElementById("jest-kumanda-durum");
+  const video = document.getElementById("jest-video");
+  const modal = document.getElementById("antrenman-modali");
+
+  if (!kumandaBtn || !video || !modal) return;
+
+  let handsModel = null;
+  let akis = null;
+  let animasyonId = null;
+  let aktifMi = false;
+
+  let sonJest = "";
+  let ayniJestSayaci = 0;
+  let sonKomutZamani = 0;
+
+  function jestBul(noktalar) {
+    let acik = 0;
+    if (noktalar[8].y < noktalar[6].y) acik++;
+    if (noktalar[12].y < noktalar[10].y) acik++;
+    if (noktalar[16].y < noktalar[14].y) acik++;
+    if (noktalar[20].y < noktalar[18].y) acik++;
+
+    if (acik === 0) return "Yumruk";
+    if (acik === 2) return "2 Parmak";
+    if (acik >= 4) return "Açık El";
+    return "Belirsiz";
+  }
+
+  function sayacButonunuTetikle() {
+    const butonlar = modal.querySelectorAll("button");
+    for (let i = 0; i < butonlar.length; i++) {
+      const metin = (butonlar[i].textContent || "").toLowerCase();
+      if (metin.indexOf("dinlen") !== -1 || metin.indexOf("başlat") !== -1 || metin.indexOf("durdur") !== -1) {
+        butonlar[i].click();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function komutCalistir(jest) {
+    const simdi = Date.now();
+    if (simdi - sonKomutZamani < 1800) return;
+
+    if (jest === "Açık El") {
+      const sonraki = document.getElementById("modal-sonraki-btn");
+      if (sonraki) sonraki.click();
+      if (typeof sesliKonus === "function") sesliKonus("Sonraki hareket");
+      durumYazi.textContent = "Komut: Açık El -> Sonraki Hareket";
+      sonKomutZamani = simdi;
+    } else if (jest === "2 Parmak") {
+      const onceki = document.getElementById("modal-onceki-btn");
+      if (onceki) onceki.click();
+      if (typeof sesliKonus === "function") sesliKonus("Önceki hareket");
+      durumYazi.textContent = "Komut: 2 Parmak -> Önceki Hareket";
+      sonKomutZamani = simdi;
+    } else if (jest === "Yumruk") {
+      if (sayacButonunuTetikle()) {
+        if (typeof sesliKonus === "function") sesliKonus("Sayaç");
+        durumYazi.textContent = "Komut: Yumruk -> Sayaç Tetiklendi";
+        sonKomutZamani = simdi;
+      }
+    }
+  }
+
+  function sonuclariIsle(sonuclar) {
+    if (!aktifMi) return;
+    if (sonuclar.multiHandLandmarks && sonuclar.multiHandLandmarks.length > 0) {
+      const jest = jestBul(sonuclar.multiHandLandmarks[0]);
+      if (jest !== "Belirsiz" && jest === sonJest) {
+        ayniJestSayaci++;
+        if (ayniJestSayaci >= 5) {
+          komutCalistir(jest);
+          ayniJestSayaci = 0;
+        }
+      } else {
+        sonJest = jest;
+        ayniJestSayaci = 1;
+      }
+    } else {
+      sonJest = "";
+      ayniJestSayaci = 0;
+    }
+  }
+
+  async function kareDongusu() {
+    if (!aktifMi) return;
+    if (getComputedStyle(modal).display === "none") {
+      kumandayiKapat();
+      return;
+    }
+    if (video.readyState >= 2 && handsModel) {
+      await handsModel.send({ image: video });
+    }
+    animasyonId = requestAnimationFrame(kareDongusu);
+  }
+
+  function kumandayiKapat() {
+    aktifMi = false;
+    if (animasyonId) cancelAnimationFrame(animasyonId);
+    if (akis) {
+      akis.getTracks().forEach(function (t) { t.stop(); });
+      akis = null;
+    }
+    kumandaBtn.textContent = "El Kumandası: Kapalı";
+    kumandaBtn.classList.remove("aktif");
+    durumYazi.textContent = "Açık El: Sonraki | 2 Parmak: Önceki | Yumruk: Sayaç/Dinlen";
+  }
+
+  kumandaBtn.addEventListener("click", async function () {
+    if (aktifMi) {
+      kumandayiKapat();
+      return;
+    }
+    if (typeof window.Hands !== "function") {
+      durumYazi.textContent = "El modeli yüklenemedi.";
+      return;
+    }
+    try {
+      akis = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 320 }, height: { ideal: 240 } }
+      });
+      video.srcObject = akis;
+      await video.play();
+
+      if (!handsModel) {
+        handsModel = new window.Hands({
+          locateFile: function (dosya) {
+            return "https://cdn.jsdelivr.net/npm/@mediapipe/hands/" + dosya;
+          }
+        });
+        handsModel.setOptions({
+          maxNumHands: 1,
+          modelComplexity: 0,
+          minDetectionConfidence: 0.65,
+          minTrackingConfidence: 0.6
+        });
+        handsModel.onResults(sonuclariIsle);
+      }
+
+      aktifMi = true;
+      kumandaBtn.textContent = "El Kumandası: Açık";
+      kumandaBtn.classList.add("aktif");
+      durumYazi.textContent = "El hareketleri dinleniyor...";
+      kareDongusu();
+    } catch (hata) {
+      durumYazi.textContent = "Kamera açılamadı: " + hata.message;
+    }
+  });
+})();
+// === MİKROFONLU NEFES & TOPARLANMA KOÇU (WEB AUDIO API) ===
+(function () {
+  const modSec = document.getElementById("nefes-mod-sec");
+  const baslatBtn = document.getElementById("nefes-baslat-btn");
+  const durdurBtn = document.getElementById("nefes-durdur-btn");
+  const tuval = document.getElementById("nefes-tuval");
+  const fazYazi = document.getElementById("nefes-faz-yazi");
+  const turYazi = document.getElementById("nefes-tur-yazi");
+
+  if (!baslatBtn || !tuval || !modSec) return;
+
+  const ctx = tuval.getContext("2d");
+  let akis = null;
+  let audioCtx = null;
+  let analyser = null;
+  let veriDizisi = null;
+  let animasyonId = null;
+  let aktifMi = false;
+
+  let fazlar = [];
+  let fazIndex = 0;
+  let fazBaslangic = 0;
+  let turSayisi = 0;
+
+  function fazlariHazirla() {
+    if (modSec.value === "478") {
+      return [
+        { ad: "Nefes Al", sure: 4000, renk: "#38bdf8" },
+        { ad: "Tut", sure: 7000, renk: "#facc15" },
+        { ad: "Nefes Ver", sure: 8000, renk: "#4ade80" }
+      ];
+    }
+    return [
+      { ad: "Nefes Al", sure: 4000, renk: "#38bdf8" },
+      { ad: "Tut", sure: 4000, renk: "#facc15" },
+      { ad: "Nefes Ver", sure: 4000, renk: "#4ade80" },
+      { ad: "Bekle", sure: 4000, renk: "#a78bfa" }
+    ];
+  }
+
+  function seansiDurdur() {
+    aktifMi = false;
+    if (animasyonId) cancelAnimationFrame(animasyonId);
+    if (akis) {
+      akis.getTracks().forEach(function (t) { t.stop(); });
+      akis = null;
+    }
+    if (audioCtx) {
+      audioCtx.close().catch(function () {});
+      audioCtx = null;
+    }
+    baslatBtn.style.display = "inline-block";
+    durdurBtn.style.display = "none";
+    fazYazi.textContent = "Durduruldu";
+  }
+
+  function kareCiz() {
+    if (!aktifMi) return;
+
+    const w = tuval.width;
+    const h = tuval.height;
+    ctx.clearRect(0, 0, w, h);
+
+    let sesSiddeti = 0;
+    if (analyser && veriDizisi) {
+      analyser.getByteFrequencyData(veriDizisi);
+      let top = 0;
+      for (let i = 0; i < veriDizisi.length; i++) top += veriDizisi[i];
+      sesSiddeti = top / veriDizisi.length;
+
+      const cubukSayisi = 36;
+      const cubukGenislik = w / cubukSayisi;
+      for (let j = 0; j < cubukSayisi; j++) {
+        const deger = veriDizisi[j] || 0;
+        const cubukYukseklik = (deger / 255) * (h * 0.45);
+        ctx.fillStyle = "rgba(56, 189, 248, 0.25)";
+        ctx.fillRect(j * cubukGenislik, h - cubukYukseklik, cubukGenislik - 2, cubukYukseklik);
+      }
+    }
+
+    const simdi = Date.now();
+    let suankiFaz = fazlar[fazIndex];
+    let gecen = simdi - fazBaslangic;
+
+    if (gecen >= suankiFaz.sure) {
+      fazIndex++;
+      if (fazIndex >= fazlar.length) {
+        fazIndex = 0;
+        turSayisi++;
+        turYazi.textContent = "Tamamlanan Tur: " + turSayisi;
+      }
+      suankiFaz = fazlar[fazIndex];
+      fazBaslangic = simdi;
+      gecen = 0;
+      if (typeof sesliKonus === "function") sesliKonus(suankiFaz.ad);
+    }
+
+    const oran = Math.min(1, gecen / suankiFaz.sure);
+    let yaricap = 45;
+    if (suankiFaz.ad === "Nefes Al") {
+      yaricap = 32 + oran * 50;
+    } else if (suankiFaz.ad === "Tut") {
+      yaricap = 82;
+    } else if (suankiFaz.ad === "Nefes Ver") {
+      yaricap = 82 - oran * 50;
+    } else {
+      yaricap = 32;
+    }
+
+    const kalanSn = Math.ceil((suankiFaz.sure - gecen) / 1000);
+    fazYazi.textContent = suankiFaz.ad + " (" + kalanSn + " sn)";
+
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2 - 10, yaricap + (sesSiddeti * 0.12), 0, Math.PI * 2);
+    ctx.fillStyle = suankiFaz.renk + "33";
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = suankiFaz.renk;
+    ctx.stroke();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 18px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(suankiFaz.ad + " " + kalanSn, w / 2, h / 2 - 10);
+
+    animasyonId = requestAnimationFrame(kareCiz);
+  }
+
+  baslatBtn.addEventListener("click", async function () {
+    try {
+      akis = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioCtx();
+      const kaynak = audioCtx.createMediaStreamSource(akis);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 128;
+      kaynak.connect(analyser);
+      veriDizisi = new Uint8Array(analyser.frequencyBinCount);
+
+      fazlar = fazlariHazirla();
+      fazIndex = 0;
+      turSayisi = 0;
+      fazBaslangic = Date.now();
+      aktifMi = true;
+
+      turYazi.textContent = "Tamamlanan Tur: 0";
+      baslatBtn.style.display = "none";
+      durdurBtn.style.display = "inline-block";
+      if (typeof sesliKonus === "function") sesliKonus(fazlar[0].ad);
+      kareCiz();
+    } catch (hata) {
+      fazYazi.textContent = "Mikrofon açılamadı: " + hata.message;
+    }
+  });
+
+  durdurBtn.addEventListener("click", seansiDurdur);
+})();
+// === 15 SANİYELİK SESLİ GÜNLÜK & ENERJİ ANALİZİ ===
+(function () {
+  const kayitBtn = document.getElementById("gunluk-kayit-btn");
+  const analizBtn = document.getElementById("gunluk-analiz-btn");
+  const sayacYazi = document.getElementById("gunluk-sayac-yazi");
+  const metinKutusu = document.getElementById("gunluk-metin");
+  const sonucKutu = document.getElementById("gunluk-sonuc-kutu");
+  const gecmisListe = document.getElementById("gunluk-gecmis-liste");
+
+  if (!kayitBtn || !analizBtn || !metinKutusu) return;
+
+  let dinlemeAktif = false;
+  let tanima = null;
+  let zamanlayici = null;
+
+  function gecmisiCiz() {
+    const kayitlar = JSON.parse(localStorage.getItem("sesliGunlukKayitlari") || "[]");
+    gecmisListe.innerHTML = "";
+    kayitlar.slice(-5).reverse().forEach(function (k) {
+      const satir = document.createElement("div");
+      satir.textContent = k.tarih + " | " + k.ruhHali + " | Enerji: " + k.enerji + "/10, Stres: " + k.stres + "/10 - " + k.tavsiye;
+      gecmisListe.appendChild(satir);
+    });
+  }
+
+  function dinlemeyiBitir() {
+    dinlemeAktif = false;
+    if (zamanlayici) clearInterval(zamanlayici);
+    if (tanima) {
+      try { tanima.stop(); } catch (e) {}
+    }
+    kayitBtn.textContent = "15 Sn Sesli Anlat";
+    sayacYazi.textContent = "Kayıt tamamlandı.";
+  }
+
+  kayitBtn.addEventListener("click", function () {
+    if (dinlemeAktif) {
+      dinlemeyiBitir();
+      return;
+    }
+
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      sayacYazi.textContent = "Tarayıcı ses tanımayı desteklemiyor, metni elle yazabilirsin.";
+      return;
+    }
+
+    tanima = new SpeechRec();
+    tanima.lang = "tr-TR";
+    tanima.continuous = true;
+    tanima.interimResults = true;
+
+    const mevcutMetin = metinKutusu.value.trim();
+    tanima.onresult = function (olay) {
+      let biriken = "";
+      for (let i = 0; i < olay.results.length; i++) {
+        biriken += olay.results[i][0].transcript + " ";
+      }
+      metinKutusu.value = (mevcutMetin ? mevcutMetin + " " : "") + biriken.trim();
+    };
+
+    tanima.onerror = function () {
+      dinlemeyiBitir();
+      sayacYazi.textContent = "Ses alınamadı, mikrofon iznini kontrol et.";
+    };
+
+    dinlemeAktif = true;
+    let kalan = 15;
+    kayitBtn.textContent = "Dinlemeyi Bitir";
+    sayacYazi.textContent = "Dinleniyor: " + kalan + " sn";
+
+    try {
+      tanima.start();
+    } catch (e) {
+      dinlemeyiBitir();
+      return;
+    }
+
+    zamanlayici = setInterval(function () {
+      kalan--;
+      if (kalan <= 0) {
+        dinlemeyiBitir();
+      } else {
+        sayacYazi.textContent = "Dinleniyor: " + kalan + " sn";
+      }
+    }, 1000);
+  });
+
+  analizBtn.addEventListener("click", async function () {
+    const metin = metinKutusu.value.trim();
+    if (!metin) {
+      sayacYazi.textContent = "Önce birkaç cümle anlat veya yaz.";
+      return;
+    }
+
+    const apiAnahtari = localStorage.getItem("geminiApiAnahtari");
+    if (!apiAnahtari) {
+      sayacYazi.textContent = "Önce Gemini API anahtarını kaydetmelisin.";
+      return;
+    }
+
+    sayacYazi.textContent = "AI analiz ediyor...";
+    const istem =
+      "Aşağıdaki günlük notunu analiz et ve SADECE geçerli JSON döndür, başka hiçbir açıklama veya markdown yazma. " +
+      "Format: {\"enerji\": 1-10 arası tam sayı, \"stres\": 1-10 arası tam sayı, \"ruhHali\": \"1-2 kelimelik durum\", \"tavsiye\": \"stres 6 veya üzerindeyse kullanıcının anlattığı duruma göre hiç uzatmadan 1-2 cümlelik net rahatlama/çözüm önerisi; stres düşükse spor ve gün için 1-2 cümlelik net öneri\"}. " +
+      "Kullanıcıya soru sorma, nasihat verme. Not: " + metin;
+
+    const modeller = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3-flash-preview"];
+    for (let i = 0; i < modeller.length; i++) {
+      try {
+        const yanit = await fetch(
+          "https://generativelanguage.googleapis.com/v1beta/models/" + modeller[i] + ":generateContent?key=" + apiAnahtari,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ contents: [{ parts: [{ text: istem }] }] })
+          }
+        );
+        const veri = await yanit.json();
+        if (veri.candidates && veri.candidates[0]) {
+          const ham = veri.candidates[0].content.parts[0].text;
+          const eslesme = ham.match(/\{[\s\S]*\}/);
+          if (eslesme) {
+            const sonuc = JSON.parse(eslesme[0]);
+              const stresliMi = Number(sonuc.stres) >= 6;
+            const nefesButonuHtml = stresliMi
+              ? "<div style=\"margin-top:8px;\"><button type=\"button\" id=\"gunluk-nefese-git-btn\" class=\"bolge-btn aktif\">4-7-8 Nefesle Nabzı Düşür</button></div>"
+              : "";
+
+            sonucKutu.style.display = "block";
+            sonucKutu.innerHTML =
+              "<div><span class=\"gunluk-rozet\">Ruh Hali: " + sonuc.ruhHali + "</span>" +
+              "<span class=\"gunluk-rozet\">Enerji: " + sonuc.enerji + "/10</span>" +
+              "<span class=\"gunluk-rozet\">Stres: " + sonuc.stres + "/10</span></div>" +
+              "<div>" + sonuc.tavsiye + "</div>" +
+              nefesButonuHtml;
+
+            const nefeseGitBtn = document.getElementById("gunluk-nefese-git-btn");
+            if (nefeseGitBtn) {
+              nefeseGitBtn.addEventListener("click", function () {
+                const modSec = document.getElementById("nefes-mod-sec");
+                const nefesBolum = document.getElementById("nefes-bolumu");
+                if (modSec) modSec.value = "478";
+                if (nefesBolum) nefesBolum.scrollIntoView({ behavior: "smooth" });
+              });
+            }
+            const kayitlar = JSON.parse(localStorage.getItem("sesliGunlukKayitlari") || "[]");
+            const simdi = new Date();
+            const tarih = simdi.toLocaleDateString("tr-TR") + " " + simdi.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+            kayitlar.push({
+              tarih: tarih,
+              metin: metin,
+              enerji: sonuc.enerji,
+              stres: sonuc.stres,
+              ruhHali: sonuc.ruhHali,
+              tavsiye: sonuc.tavsiye
+            });
+            localStorage.setItem("sesliGunlukKayitlari", JSON.stringify(kayitlar));
+            gecmisiCiz();
+            sayacYazi.textContent = "Analiz kaydedildi.";
+            return;
+          }
+        }
+      } catch (e) {}
+    }
+    sayacYazi.textContent = "AI şu an analiz edemedi, birazdan tekrar dene.";
+  });
+
+  gecmisiCiz();
 })();

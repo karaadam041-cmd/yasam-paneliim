@@ -589,4 +589,155 @@ foto-secim-kutu {
   flex-direction: column;
   gap: 4px;
 }
-  
+.refleks-kontrol {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.refleks-sahne {
+  background: #0b1120;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 12px;
+  display: flex;
+  justify-content: center;
+}
+
+#refleks-tuval {
+  width: 100%;
+  max-width: 640px;
+  height: auto;
+  display: block;
+}
+
+.refleks-sonuclar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 10px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+#refleks-ort-yazi {
+  color: #38bdf8;
+}
+
+#refleks-eniyi-yazi {
+  color: #4ade80;
+}
+
+#refleks-jest-yazi {
+  color: #facc15;
+}
+.nefes-kontrol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.nefes-sahne {
+  background: #0b1120;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  padding: 10px;
+  margin-bottom: 12px;
+}
+
+#nefes-tuval {
+  width: 100%;
+  height: 220px;
+  display: block;
+}
+
+.nefes-bilgi {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+#nefes-faz-yazi {
+  color: #38bdf8;
+}
+
+#nefes-tur-yazi {
+  color: #4ade80;
+}
+.nefes-secim {
+  background: #1e293b;
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+
+.nefes-secim option {
+  background: #0f172a;
+  color: #f8fafc;
+}
+
+#nefes-baslat-btn {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #38bdf8;
+}
+
+#nefes-durdur-btn {
+  background: #dc2626;
+  color: #ffffff;
+  border-color: #f87171;
+}
+.gunluk-kontrol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+#gunluk-metin {
+  width: 100%;
+  box-sizing: border-box;
+  background: #0b1120;
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 0.95rem;
+  resize: vertical;
+  margin-bottom: 10px;
+}
+
+.gunluk-sonuc {
+  padding: 12px 14px;
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  border-radius: 10px;
+  margin-bottom: 10px;
+  font-size: 0.93rem;
+  line-height: 1.45;
+}
+
+.gunluk-rozet {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 0.85rem;
+  margin-right: 6px;
+  margin-bottom: 6px;
+  background: rgba(255, 255, 255, 0.08);
+}
