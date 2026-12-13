@@ -1023,3 +1023,65 @@ foto-secim-kutu {
   color: #fb923c;
   font-weight: 700;
 }
+.tahmin-sim-kutu {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.tahmin-kontrol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin: 10px 0;
+}
+
+.tahmin-surgu-kutu {
+  flex: 1;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+  color: #cbd5e1;
+}
+
+.tahmin-grafik-alan {
+  background: rgba(15, 23, 42, 0.75);
+  border-radius: 10px;
+  padding: 10px;
+  margin-top: 8px;
+}
+.ai-komuta-kutu {
+  max-width: 1100px;
+  margin: 0 auto 14px auto;
+  padding: 10px 14px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 12px;
+}
+
+.ai-komuta-satir {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+#ai-komuta-input {
+  flex: 1;
+  min-width: 220px;
+  background: #0b1120;
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-size: 0.92rem;
+}
+
+#ai-komuta-durum {
+  margin-top: 6px;
+  font-size: 0.84rem;
+  color: #4ade80;
+}

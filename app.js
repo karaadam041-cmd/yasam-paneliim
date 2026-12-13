@@ -1841,7 +1841,7 @@ if (aiBeslenmeBtn) {
 
 makroCubuklariCiz();
 // 17. AI ÖĞÜN ANALİZİ & OTOMATİK MAKRO KAYDI (2. AŞAMA)
-function bugunkuOgunleriCiz() {
+  function bugunkuOgunleriCiz() {
   const liste = document.getElementById("bugunku-ogunler-listesi");
   if (!liste) return;
   const bugun = JSON.parse(localStorage.getItem("gunlukMakrolar") || '{"ogunler":[]}');
@@ -1851,19 +1851,19 @@ function bugunkuOgunleriCiz() {
     const li = document.createElement("li");
     li.style.marginBottom = "4px";
     li.innerHTML =
-      "<strong>" + o.yemek + "</strong> (" + o.kalori + " kcal, " + o.protein + "g P, " + o.karb + "g K, " + o.yag + "g Y) ";
+      "<strong>" + (o.yemek || o.ad || o.isim || "Öğün") + "</strong> (" + (o.kalori || o.kcal || 0) + " kcal, " + (o.protein || o.p || 0) + "g P, " + (o.karb || o.k || 0) + "g K, " + (o.yag || o.y || 0) + "g Y)";
 
     const sil = document.createElement("button");
     sil.type = "button";
-    sil.textContent = "×";
-    sil.style.cssText = "background:none; border:none; color:#f87171; cursor:pointer; font-weight:bold;";
+    sil.textContent = "🗑️";
+    sil.style.cssText = "background:none; border:none; color:#f87171; cursor:pointer; font-weight:700; margin-left:8px;";
     sil.addEventListener("click", function () {
       const guncel = JSON.parse(localStorage.getItem("gunlukMakrolar"));
       const cikarilan = guncel.ogunler.splice(sira, 1)[0];
-      guncel.kalori = Math.max(0, guncel.kalori - cikarilan.kalori);
-      guncel.protein = Math.max(0, guncel.protein - cikarilan.protein);
-      guncel.karb = Math.max(0, guncel.karb - cikarilan.karb);
-      guncel.yag = Math.max(0, guncel.yag - cikarilan.yag);
+      guncel.kalori = Math.max(0, guncel.kalori - (cikarilan.kalori || cikarilan.kcal || 0));
+      guncel.protein = Math.max(0, guncel.protein - (cikarilan.protein || cikarilan.p || 0));
+      guncel.karb = Math.max(0, guncel.karb - (cikarilan.karb || cikarilan.k || 0));
+      guncel.yag = Math.max(0, guncel.yag - (cikarilan.yag || cikarilan.y || 0));
       localStorage.setItem("gunlukMakrolar", JSON.stringify(guncel));
       makroCubuklariCiz();
       bugunkuOgunleriCiz();
@@ -1873,6 +1873,7 @@ function bugunkuOgunleriCiz() {
     liste.appendChild(li);
   });
 }
+
 
 function dosyayiBase64Yap(dosya) {
   return new Promise(function (resolve, reject) {
@@ -5035,4 +5036,274 @@ const aiDoldurBtn = document.getElementById("fav-ai-doldur-btn");
   }
 
   arsiviCiz();
+})();
+// 41. HEDEF KİLOYA VARIŞ & KALORİ AÇIĞI TAHMİN SİMÜLATÖRÜ ===
+(function () {
+  const sifirlaBtn = document.getElementById("makro-sifirla-btn");
+  if (!sifirlaBtn) return;
+
+  const makroKarti = sifirlaBtn.closest(".kart, section") || sifirlaBtn.parentElement.parentElement;
+  if (!makroKarti) return;
+
+  const kutu = document.createElement("div");
+  kutu.className = "tahmin-sim-kutu";
+  kutu.innerHTML =
+    "<div style=\"font-weight:600; font-size:0.95rem; color:#4ade80;\">12 Haftalık Kilo & Hedef Simülatörü</div>" +
+    "<div class=\"tahmin-kontrol\">" +
+    "<label style=\"font-size:0.82rem; color:#94a3b8; display:flex; flex-direction:column;\">Hedef Kilo (kg)" +
+    "<input id=\"tahmin-hedef-kilo\" type=\"number\" min=\"35\" max=\"180\" step=\"0.5\" class=\"favori-kucuk-input\" style=\"width:90px;\"></label>" +
+    "<div class=\"tahmin-surgu-kutu\">" +
+    "<span id=\"tahmin-surgu-etiket\">Ekstra Kalori Değişimi: 0 kcal/gün</span>" +
+    "<input id=\"tahmin-surgu\" type=\"range\" min=\"-500\" max=\"500\" step=\"50\" value=\"0\">" +
+    "</div></div>" +
+    "<div id=\"tahmin-ozet-yazi\" style=\"font-size:0.88rem; color:#e2e8f0; margin-bottom:8px;\"></div>" +
+    "<div class=\"tahmin-grafik-alan\"><canvas id=\"tahmin-kilo-tuval\" height=\"150\"></canvas></div>";
+
+  makroKarti.appendChild(kutu);
+
+  const hedefKiloInput = document.getElementById("tahmin-hedef-kilo");
+  const surgu = document.getElementById("tahmin-surgu");
+  const surguEtiket = document.getElementById("tahmin-surgu-etiket");
+  const ozetYazi = document.getElementById("tahmin-ozet-yazi");
+  const tuval = document.getElementById("tahmin-kilo-tuval");
+
+  let tahminGrafik = null;
+
+  function ortalamaFarkBul() {
+    const arsiv = JSON.parse(localStorage.getItem("beslenmeGecmisi") || "[]").slice(-7);
+    if (arsiv.length === 0) return 0;
+    let top = 0;
+    for (let i = 0; i < arsiv.length; i++) top += Number(arsiv[i].fark) || 0;
+    return Math.round(top / arsiv.length);
+  }
+
+  function simuleEt() {
+    const hedefObj = JSON.parse(localStorage.getItem("makroHedefleri") || "{}");
+    const baslangicKilo = Number(hedefObj.kilo) > 0 ? Number(hedefObj.kilo) : 70;
+    if (!hedefKiloInput.value) {
+      hedefKiloInput.value = baslangicKilo;
+    }
+
+    const hedefKilo = Number(hedefKiloInput.value) || baslangicKilo;
+    const gercekFark = ortalamaFarkBul();
+    const ekstra = Number(surgu.value) || 0;
+    const toplamGunlukFark = gercekFark + ekstra;
+
+    surguEtiket.textContent = "Ekstra Kalori Değişimi: " + (ekstra > 0 ? "+" + ekstra : ekstra) + " kcal/gün";
+
+    const gunlukKg = toplamGunlukFark / 7700;
+    const haftalar = [0, 2, 4, 8, 12];
+    const kiloVerisi = haftalar.map(function (h) {
+      return Number((baslangicKilo + gunlukKg * h * 7).toFixed(1));
+    });
+
+    const onIkiHaftaSonu = kiloVerisi[kiloVerisi.length - 1];
+    let varisMetni = "Mevcut dengeyle kilon sabit kalıyor.";
+
+    if (Math.abs(baslangicKilo - hedefKilo) < 0.2) {
+      varisMetni = "Zaten hedef kilondasın (" + baslangicKilo + " kg).";
+    } else if (hedefKilo < baslangicKilo && gunlukKg < 0) {
+      const gun = Math.ceil((hedefKilo - baslangicKilo) / gunlukKg);
+      varisMetni = "Hedefin olan " + hedefKilo + " kg'a tahmini varış: ~" + gun + " gün.";
+    } else if (hedefKilo > baslangicKilo && gunlukKg > 0) {
+      const gun = Math.ceil((hedefKilo - baslangicKilo) / gunlukKg);
+      varisMetni = "Hedefin olan " + hedefKilo + " kg'a tahmini varış: ~" + gun + " gün.";
+    } else if (hedefKilo !== baslangicKilo) {
+      varisMetni = "Mevcut günlük denge (" + toplamGunlukFark + " kcal) seni hedefin ters yönüne götürüyor, sürgüyü ayarla.";
+    }
+
+    ozetYazi.innerHTML =
+      "Son 7 gün ort. denge: <strong>" + gercekFark + " kcal/gün</strong> | " +
+      "Simülasyonla 12 hafta sonu: <strong>" + onIkiHaftaSonu + " kg</strong><br>" + varisMetni;
+
+    if (typeof window.Chart === "function" && tuval) {
+      if (tahminGrafik) tahminGrafik.destroy();
+      tahminGrafik = new window.Chart(tuval.getContext("2d"), {
+        type: "line",
+        data: {
+          labels: ["Bugün", "2. Hafta", "4. Hafta", "8. Hafta", "12. Hafta"],
+          datasets: [{
+            label: "Tahmini Kilo (kg)",
+            data: kiloVerisi,
+            borderColor: "#4ade80",
+            backgroundColor: "rgba(74, 222, 128, 0.15)",
+            fill: true,
+            tension: 0.3
+          }]
+        },
+        options: {
+          plugins: { legend: { labels: { color: "#e2e8f0" } } },
+          scales: {
+            x: { ticks: { color: "#94a3b8" } },
+            y: { ticks: { color: "#94a3b8" } }
+          }
+        }
+      });
+    }
+  }
+
+  surgu.addEventListener("input", simuleEt);
+  hedefKiloInput.addEventListener("input", simuleEt);
+  simuleEt();
+})();
+// 42. TEK CÜMLELİK AI KOMUTA MERKEZİ (MULTI-ACTION AGENT) ===
+(function () {
+  const sekmeCubugu = document.getElementById("sekme-cubugu");
+  if (!sekmeCubugu || !sekmeCubugu.parentElement) return;
+
+  const kutu = document.createElement("div");
+  kutu.className = "ai-komuta-kutu";
+  kutu.id = "ai-komuta-kutu";
+  kutu.innerHTML =
+    "<div class=\"ai-komuta-satir\">" +
+    "<input id=\"ai-komuta-input\" type=\"text\" placeholder=\"Tek cümlede yaz: Örn. 5000 adım attım, 500 ml su içtim, 1 tavuk pilav yedim\">" +
+    "<button id=\"ai-komuta-ses-btn\" type=\"button\" class=\"bolge-btn\">Sesle Söyle</button>" +
+    "<button id=\"ai-komuta-calistir-btn\" type=\"button\" class=\"bolge-btn aktif\">Paneli Güncelle</button>" +
+    "</div>" +
+    "<div id=\"ai-komuta-durum\"></div>";
+
+  sekmeCubugu.parentElement.insertBefore(kutu, sekmeCubugu.nextSibling);
+
+  const input = document.getElementById("ai-komuta-input");
+  const sesBtn = document.getElementById("ai-komuta-ses-btn");
+  const calistirBtn = document.getElementById("ai-komuta-calistir-btn");
+  const durum = document.getElementById("ai-komuta-durum");
+
+  if (sesBtn) {
+    sesBtn.addEventListener("click", function () {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        durum.textContent = "Tarayıcı ses tanımayı desteklemiyor, yazarak kullanabilirsin.";
+        return;
+      }
+      const tanima = new SpeechRec();
+      tanima.lang = "tr-TR";
+      tanima.interimResults = false;
+      durum.textContent = "Dinleniyor, komutu söyle...";
+      tanima.onresult = function (olay) {
+        input.value = olay.results[0][0].transcript;
+        calistirBtn.click();
+      };
+      tanima.onerror = function () {
+        durum.textContent = "Ses alınamadı, mikrofon iznini kontrol et.";
+      };
+      tanima.start();
+    });
+  }
+
+  function aksiyonlariUygula(s) {
+    const bugun = new Date().toLocaleDateString("tr-TR");
+    const ekleAdim = Number(s.ekleAdim) || 0;
+    const ekleSu = Number(s.ekleSuMl) || 0;
+
+    if (ekleAdim > 0 || (s.egzersiz && s.egzersiz.ad)) {
+      let akt = JSON.parse(localStorage.getItem("gunlukAktivite") || "null");
+      if (!akt) akt = { adim: 0, hareketler: [] };
+      if (ekleAdim > 0) akt.adim = (Number(akt.adim) || 0) + ekleAdim;
+      if (s.egzersiz && s.egzersiz.ad) {
+        akt.hareketler.push({ ad: s.egzersiz.ad, kcal: Number(s.egzersiz.kcal) || 0 });
+      }
+      localStorage.setItem("sonAktiviteTarihi", bugun);
+      localStorage.setItem("gunlukAktivite", JSON.stringify(akt));
+      const adimEl = document.getElementById("aktivite-adim-sayi");
+      if (adimEl) adimEl.textContent = akt.adim.toLocaleString("tr-TR");
+    }
+
+    if (ekleSu > 0) {
+      const suMevcut = Number(localStorage.getItem("gunlukSu")) || 0;
+      const yeniSu = suMevcut + ekleSu;
+      localStorage.setItem("gunlukSu", String(yeniSu));
+      localStorage.setItem("sonSuTarihi", bugun);
+      const suSayacEl = document.getElementById("su-sayac");
+      if (suSayacEl) suSayacEl.textContent = (yeniSu / 1000).toFixed(2) + " L";
+    }
+    if (s.ogun && (Number(s.ogun.kcal) > 0 || Number(s.ogun.kalori) > 0)) {
+      const m = JSON.parse(localStorage.getItem("gunlukMakrolar") || '{"kalori":0,"protein":0,"karb":0,"yag":0,"ogunler":[]}');
+      const ogunler = Array.isArray(m.ogunler) ? m.ogunler : [];
+      const o = s.ogun;
+      const kcalDeger = Number(o.kcal || o.kalori) || 0;
+      const pDeger = Number(o.p || o.protein) || 0;
+      const kDeger = Number(o.k || o.karb) || 0;
+      const yDeger = Number(o.y || o.yag) || 0;
+      ogunler.push({
+        yemek: o.ad || o.yemek || o.isim || "Öğün",
+        ad: o.ad || o.yemek || o.isim || "Öğün",
+        isim: o.ad || o.yemek || o.isim || "Öğün",
+        kcal: kcalDeger,
+        kalori: kcalDeger,
+        p: pDeger,
+        protein: pDeger,
+        k: kDeger,
+        karb: kDeger,
+        y: yDeger,
+        yag: yDeger,
+        saat: new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })
+      });
+      const yeniM = {
+        kalori: (Number(m.kalori) || 0) + kcalDeger,
+        protein: (Number(m.protein) || 0) + pDeger,
+        karb: (Number(m.karb) || 0) + kDeger,
+        yag: (Number(m.yag) || 0) + yDeger,
+        ogunler: ogunler
+      };
+      localStorage.setItem("gunlukMakrolar", JSON.stringify(yeniM));
+      if (typeof makroCubuklariCiz === "function") makroCubuklariCiz();
+      if (typeof bugunkuOgunleriCiz === "function") bugunkuOgunleriCiz();
+    }
+
+    const arsivBtn = document.getElementById("arsiv-guncelle-btn");
+    if (arsivBtn) arsivBtn.click();
+
+    durum.textContent = s.ozet || "Komut işlendi ve panel güncellendi.";
+     if (typeof sesliKonus === "function" && s.ozet) sesliKonus(s.ozet);
+  }
+  
+      
+  calistirBtn.addEventListener("click", async function () {
+    const komut = input.value.trim();
+    if (!komut) {
+      durum.textContent = "Önce bir komut yaz veya söyle.";
+      return;
+    }
+    const apiAnahtari = localStorage.getItem("geminiApiAnahtari");
+    if (!apiAnahtari) {
+      durum.textContent = "Önce Gemini API anahtarını kaydetmelisin.";
+      return;
+    }
+
+    durum.textContent = "AI komutu ayrıştırıyor ve ilgili panellere işliyor...";
+    
+    const istem =
+        "Kullanıcının şu cümlesindeki spor, adım, su ve yemek verilerini çıkar. " +
+        "SADECE geçerli JSON döndür, başka açıklama yazma. Bahsedilmeyen adım, su veya egzersiz değerlerini 0 veya null bırak. " +
+        "ÖNEMLİ: Eğer cümlede bir yemek veya içecek geçiyorsa ama kalorisi yazılmamışsa, Türkiye standart porsiyonlarına göre GERÇEKÇİ tahmini kcal, p (protein g), k (karb g), y (yağ g) değerlerini mutlaka hesaplayıp yaz (asla 0 bırakma). " +
+        "Format: {\"ekleAdim\": tam sayi, \"ekleSuMl\": tam sayi, \"ogun\": {\"ad\": \"...\", \"kcal\": 0, \"p\": 0, \"k\": 0, \"y\": 0}, \"egzersiz\": {\"ad\": \"...\", \"kcal\": 0}, \"ozet\": \"Kısa Türkçe özet\"} " +
+        "Cümle: " + komut;
+
+    const modeller = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3-flash-preview"];
+    for (let i = 0; i < modeller.length; i++) {
+      try {
+        const yanit = await fetch(
+          "https://generativelanguage.googleapis.com/v1beta/models/" + modeller[i] + ":generateContent?key=" + apiAnahtari,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ contents: [{ parts: [{ text: istem }] }] })
+          }
+        );
+        const veri = await yanit.json();
+        if (veri.candidates && veri.candidates[0]) {
+          const ham = veri.candidates[0].content.parts[0].text;
+          const eslesme = ham.match(/\{[\s\S]*\}/);
+          if (eslesme) {
+            const sonuc = JSON.parse(eslesme[0]);
+            aksiyonlariUygula(sonuc);
+            input.value = "";
+            return;
+          }
+        }
+      } catch (e) {}
+    }
+    durum.textContent = "AI komutu anlayamadı, birazdan tekrar dene.";
+  });
 })();
