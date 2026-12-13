@@ -4812,5 +4812,56 @@ function makroCubuklariniYenile(eklenen) {
     });
   }
 
+const aiDoldurBtn = document.getElementById("fav-ai-doldur-btn");
+  if (aiDoldurBtn) {
+    aiDoldurBtn.addEventListener("click", async function () {
+      const ad = document.getElementById("fav-ad").value.trim();
+      if (!ad) {
+        durumEl.textContent = "Önce yemek adını yaz (ör. Körili tavuk pilav).";
+        return;
+      }
+      const apiAnahtari = localStorage.getItem("geminiApiAnahtari");
+      if (!apiAnahtari) {
+        durumEl.textContent = "Önce Gemini API anahtarını kaydetmelisin.";
+        return;
+      }
+
+      durumEl.textContent = "AI ortalama porsiyon değerlerini hesaplıyor...";
+      const istem =
+        "Türkiye'de dışarıdan/restorandan söylenen 1 standart porsiyon \"" + ad + "\" için ortalama besin değerlerini tahmin et. " +
+        "SADECE geçerli JSON döndür, başka açıklama yazma: " +
+        "{\"kcal\": tam sayı, \"p\": protein gram tam sayı, \"k\": karbonhidrat gram tam sayı, \"y\": yağ gram tam sayı}";
+
+      const modeller = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3-flash-preview"];
+      for (let i = 0; i < modeller.length; i++) {
+        try {
+          const yanit = await fetch(
+            "https://generativelanguage.googleapis.com/v1beta/models/" + modeller[i] + ":generateContent?key=" + apiAnahtari,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ contents: [{ parts: [{ text: istem }] }] })
+            }
+          );
+          const veri = await yanit.json();
+          if (veri.candidates && veri.candidates[0]) {
+            const ham = veri.candidates[0].content.parts[0].text;
+            const eslesme = ham.match(/\{[\s\S]*\}/);
+            if (eslesme) {
+              const d = JSON.parse(eslesme[0]);
+              document.getElementById("fav-kcal").value = Number(d.kcal) || 0;
+              document.getElementById("fav-p").value = Number(d.p) || 0;
+              document.getElementById("fav-k").value = Number(d.k) || 0;
+              document.getElementById("fav-y").value = Number(d.y) || 0;
+              durumEl.textContent = "Değerler dolduruldu, istersen düzenleyip 'Şablon Ekle'ye bas.";
+              return;
+            }
+          }
+        } catch (e) {}
+      }
+      durumEl.textContent = "AI şu an yanıt veremedi, birazdan tekrar dene.";
+    });
+  }
+
   listeyiCiz();
 })();
