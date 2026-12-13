@@ -3067,11 +3067,12 @@ if (makroSifirlaBtn) {
           if (temizDalga.length > 120) temizDalga.shift();
 
           const simdi = Date.now();
-          if (simdi - baslangicZamani < 2000) {
-            durumYazi.textContent = "Işık dengeleniyor, parmağını sabit tut...";
-          } else {
-            durumYazi.textContent = sonBpm > 0 ? bolgeBul(sonBpm) : "Nabız hesaplanıyor...";
-
+      const kalanSn = Math.max(0, Math.ceil((15000 - (simdi - baslangicZamani)) / 1000));
+      if (simdi - baslangicZamani < 2000) {
+        durumYazi.textContent = "Işık dengeleniyor, parmağını sabit tut... (" + kalanSn + " sn)";
+      } else {
+        durumYazi.textContent = (sonBpm > 0 ? bolgeBul(sonBpm) : "Nabız hesaplanıyor...") + " — " + kalanSn + " sn kaldı";
+      
             const pencere = temizDalga.slice(-45);
             const tepeMax = Math.max.apply(null, pencere);
             const dinamikEsik = Math.max(0.12, tepeMax * 0.55);
@@ -3106,7 +3107,33 @@ if (makroSifirlaBtn) {
       }
     }
 
+   if (baslangicZamani > 0 && Date.now() - baslangicZamani >= 15000) {
+      olcumuDurdur();
+      if (sonBpm > 0 && kaydetBtn) kaydetBtn.click();
+      durumYazi.textContent = nabizDurumYorumu(sonBpm) + (sonBpm > 0 ? " (Otomatik kaydedildi)" : "");
+      const taraBtn = document.getElementById("proaktif-tara-btn");
+      if (taraBtn) taraBtn.click();
+      return;
+    }
+
+
     animasyonId = requestAnimationFrame(kareIsle);
+  }
+
+function nabizDurumYorumu(bpm) {
+    if (!bpm || bpm <= 0) {
+      return "Ölçüm bitti ama net nabız alınamadı. Parmağını flaşa tam oturtup tekrar dene.";
+    }
+    if (bpm < 60) {
+      return "Ölçüm tamamlandı (" + bpm + " BPM • Atletik/Dinlenme): Kalbin çok verimli çalışıyor, toparlanman harika.";
+    }
+    if (bpm <= 75) {
+      return "Ölçüm tamamlandı (" + bpm + " BPM • İdeal Dinlenme): Sinir sistemin dengede, antrenmana ve gün içi tempoya hazırsın.";
+    }
+    if (bpm <= 95) {
+      return "Ölçüm tamamlandı (" + bpm + " BPM • Hafif Yüksek): Yeni hareket etmiş olabilirsin veya stres/kafein/uykusuzluk etkisi var. Su içip 2 dk dinlen.";
+    }
+    return "Ölçüm tamamlandı (" + bpm + " BPM • Yüksek): Dinlenme halindeysen 4-7-8 nefes egzersiziyle nabzını düşürebilirsin.";
   }
 
   function olcumuDurdur() {
@@ -5272,7 +5299,7 @@ const aiDoldurBtn = document.getElementById("fav-ai-doldur-btn");
     }
 
     durum.textContent = "AI komutu ayrıştırıyor ve ilgili panellere işliyor...";
-    
+
     const istem =
         "Kullanıcının şu cümlesindeki spor, adım, su ve yemek verilerini çıkar. " +
         "SADECE geçerli JSON döndür, başka açıklama yazma. Bahsedilmeyen adım, su veya egzersiz değerlerini 0 veya null bırak. " +
@@ -5306,4 +5333,252 @@ const aiDoldurBtn = document.getElementById("fav-ai-doldur-btn");
     }
     durum.textContent = "AI komutu anlayamadı, birazdan tekrar dene.";
   });
+})();
+// 43. CANLI BİYOLOJİK KAS ONARIM & İYİLEŞME HARİTASI ===
+(function () {
+  const hedefKapsayici = document.getElementById("spor") || document.querySelector("main");
+  if (!hedefKapsayici || document.getElementById("kas-onarim-bolumu")) return;
+
+  const KAS_GRUPLARI = [
+    { id: "gogus", ad: "Göğüs", bazSaat: 48 },
+    { id: "sirt", ad: "Sırt", bazSaat: 48 },
+    { id: "bacak", ad: "Bacak", bazSaat: 72 },
+    { id: "omuz", ad: "Omuz", bazSaat: 36 },
+    { id: "kol", ad: "Kol (Biceps/Triceps)", bazSaat: 36 },
+    { id: "karin", ad: "Karın / Core", bazSaat: 24 }
+  ];
+
+  let seciliKasId = "gogus";
+
+  const bolum = document.createElement("div");
+  bolum.id = "kas-onarim-bolumu";
+  bolum.className = "kas-onarim-kutu";
+  bolum.innerHTML =
+    '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">' +
+    '  <div>' +
+    '    <h3 style="margin:0; font-size:1.08rem; color:#38bdf8;">🧬 Canlı Biyolojik Kas Onarım & İyileşme Haritası</h3>' +
+    '    <p id="kas-carpan-bilgi" style="margin:4px 0 0; font-size:0.82rem; color:#94a3b8;"></p>' +
+    '  </div>' +
+    '  <button type="button" id="kas-ai-oneri-btn" class="kucuk-btn" style="background:linear-gradient(135deg,#0ea5e9,#6366f1); color:#fff; border:none;">Bugün Ne Çalışmalıyım? (AI)</button>' +
+    '</div>' +
+    '<div class="kas-onarim-grid">' +
+    '  <div class="kas-svg-cerceve">' +
+    '    <svg viewBox="0 0 180 280" width="165" height="250" aria-label="Kas İyileşme Haritası">' +
+    '      <circle cx="90" cy="26" r="16" fill="#334155" />' +
+    '      <rect x="82" y="42" width="16" height="10" rx="4" fill="#334155" />' +
+    '      <ellipse class="kas-bolge" data-kas="omuz" cx="46" cy="64" rx="16" ry="11" />' +
+    '      <ellipse class="kas-bolge" data-kas="omuz" cx="134" cy="64" rx="16" ry="11" />' +
+    '      <path class="kas-bolge" data-kas="gogus" d="M56,56 L124,56 L120,88 L90,92 L60,88 Z" />' +
+    '      <rect class="kas-bolge" data-kas="karin" x="66" y="94" width="48" height="46" rx="8" />' +
+    '      <rect class="kas-bolge" data-kas="kol" x="26" cy="76" y="76" width="17" height="62" rx="8" />' +
+    '      <rect class="kas-bolge" data-kas="kol" x="137" y="76" width="17" height="62" rx="8" />' +
+    '      <rect class="kas-bolge" data-kas="sirt" x="58" y="144" width="64" height="14" rx="6" />' +
+    '      <rect class="kas-bolge" data-kas="bacak" x="56" y="162" width="28" height="98" rx="12" />' +
+    '      <rect class="kas-bolge" data-kas="bacak" x="96" y="162" width="28" height="98" rx="12" />' +
+    '    </svg>' +
+    '    <div style="font-size:0.75rem; color:#94a3b8; margin-top:4px;">Alt bant: Sırt/Bel • Üste tıkla</div>' +
+    '  </div>' +
+    '  <div>' +
+    '    <div id="kas-kart-listesi" class="kas-liste"></div>' +
+    '    <div class="kas-kontrol-satir">' +
+    '      <span id="kas-secili-etiket" style="font-size:0.86rem; font-weight:600; color:#e2e8f0;">Seçili: Göğüs</span>' +
+    '      <button type="button" class="kucuk-btn kas-kayit-btn" data-yogunluk="hafif" style="background:#0284c7; color:#fff; border:none;">Hafif Çalıştım</button>' +
+    '      <button type="button" class="kucuk-btn kas-kayit-btn" data-yogunluk="orta" style="background:#d97706; color:#fff; border:none;">Orta (RIR 1-2)</button>' +
+    '      <button type="button" class="kucuk-btn kas-kayit-btn" data-yogunluk="tukendim" style="background:#dc2626; color:#fff; border:none;">Tükendim (RIR 0)</button>' +
+    '      <button type="button" id="kas-sifirla-btn" class="kucuk-btn ikincil">Tam İyileşmiş Say</button>' +
+    '    </div>' +
+    '    <div id="kas-ai-cikti" style="margin-top:10px; font-size:0.85rem; color:#cbd5e1; line-height:1.45;"></div>' +
+    '  </div>' +
+    '</div>';
+
+  hedefKapsayici.appendChild(bolum);
+
+  function kayitlariOku() {
+    try {
+      return JSON.parse(localStorage.getItem("kasOnarimKayitlari") || "{}");
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function hizCarpaniHesapla() {
+    let carpan = 1.0;
+    const notlar = [];
+    try {
+      const m = JSON.parse(localStorage.getItem("gunlukMakrolar") || "{}");
+      const protein = Number(m.protein) || 0;
+      if (protein >= 90) {
+        carpan += 0.1;
+        notlar.push("Protein yüksek (+%10 hız)");
+      } else if (protein > 0 && protein < 45) {
+        carpan -= 0.12;
+        notlar.push("Protein düşük (-%12 hız)");
+      }
+    } catch (e) {}
+
+    try {
+      const gunlukler = JSON.parse(localStorage.getItem("sesliGunlukKayitlari") || "[]");
+      if (gunlukler.length > 0) {
+        const sonStres = Number(gunlukler[0].stres) || 0;
+        if (sonStres >= 7) {
+          carpan -= 0.12;
+          notlar.push("Yüksek stres (-%12 hız)");
+        }
+      }
+    } catch (e) {}
+
+    return { carpan: Math.max(0.7, carpan), notlar: notlar };
+  }
+
+    function yuzdeHesapla(kas, kayit, hizCarpani) {
+    if (!kayit || !kayit.zaman) return { yuzde: 100, kalanSaat: 0 };
+    let gerekliSaat = kas.bazSaat;
+    let baslangicYuzde = 0;
+
+    if (kayit.yogunluk === "tukendim") {
+      gerekliSaat = kas.bazSaat * 1.25;
+      baslangicYuzde = 0;
+    } else if (kayit.yogunluk === "hafif") {
+      gerekliSaat = kas.bazSaat * 0.8;
+      baslangicYuzde = 55;
+    } else {
+      baslangicYuzde = 25;
+    }
+
+    gerekliSaat = gerekliSaat / hizCarpani;
+    const gecenSaat = (Date.now() - kayit.zaman) / (1000 * 60 * 60);
+    const ilerleme = Math.min(1, Math.max(0, gecenSaat / gerekliSaat));
+    const oran = Math.round(baslangicYuzde + (100 - baslangicYuzde) * ilerleme);
+    const kalan = Math.max(0, Math.ceil(gerekliSaat - gecenSaat));
+    return { yuzde: oran, kalanSaat: kalan };
+  }
+  
+
+  function renkGetir(yuzde) {
+    if (yuzde < 50) return "#ef4444";
+    if (yuzde < 85) return "#f59e0b";
+    return "#22c55e";
+  }
+
+  function haritayiCiz() {
+    const kayitlar = kayitlariOku();
+    const { carpan, notlar } = hizCarpaniHesapla();
+    const bilgiEl = document.getElementById("kas-carpan-bilgi");
+    if (bilgiEl) {
+      bilgiEl.textContent = "Biyolojik Onarım Hızı: " + carpan.toFixed(2) + "x" + (notlar.length ? " (" + notlar.join(", ") + ")" : " (Normal denge)");
+    }
+
+    const listeEl = document.getElementById("kas-kart-listesi");
+    if (!listeEl) return;
+    listeEl.innerHTML = "";
+
+    KAS_GRUPLARI.forEach(function (kas) {
+      const sonuc = yuzdeHesapla(kas, kayitlar[kas.id], carpan);
+      const renk = renkGetir(sonuc.yuzde);
+      const durumMetni = sonuc.yuzde >= 85 ? "Yüklemeye Hazır" : (sonuc.kalanSaat + " sa kaldı");
+
+      document.querySelectorAll('.kas-bolge[data-kas="' + kas.id + '"]').forEach(function (el) {
+        el.setAttribute("fill", renk);
+        if (kas.id === seciliKasId) el.classList.add("secili");
+        else el.classList.remove("secili");
+      });
+
+      const kart = document.createElement("div");
+      kart.className = "kas-kart" + (kas.id === seciliKasId ? " secili" : "");
+      kart.innerHTML =
+        '<div style="display:flex; justify-content:space-between; font-size:0.85rem; font-weight:600; color:#f1f5f9;">' +
+        '  <span>' + kas.ad + '</span>' +
+        '  <span style="color:' + renk + ';">%' + sonuc.yuzde + '</span>' +
+        '</div>' +
+        '<div class="kas-bar-dis"><div class="kas-bar-ic" style="width:' + sonuc.yuzde + '%; background:' + renk + ';"></div></div>' +
+        '<div style="font-size:0.75rem; color:#94a3b8;">' + durumMetni + '</div>';
+
+      kart.addEventListener("click", function () {
+        seciliKasId = kas.id;
+        haritayiCiz();
+      });
+      listeEl.appendChild(kart);
+    });
+
+    const seciliKas = KAS_GRUPLARI.find(function (k) { return k.id === seciliKasId; });
+    const etiket = document.getElementById("kas-secili-etiket");
+    if (etiket && seciliKas) etiket.textContent = "Seçili: " + seciliKas.ad;
+  }
+
+  bolum.querySelectorAll(".kas-bolge").forEach(function (el) {
+    el.addEventListener("click", function () {
+      seciliKasId = el.getAttribute("data-kas");
+      haritayiCiz();
+    });
+  });
+
+  bolum.querySelectorAll(".kas-kayit-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const kayitlar = kayitlariOku();
+      kayitlar[seciliKasId] = {
+        zaman: Date.now(),
+        yogunluk: btn.getAttribute("data-yogunluk")
+      };
+      localStorage.setItem("kasOnarimKayitlari", JSON.stringify(kayitlar));
+      haritayiCiz();
+    });
+  });
+
+  const sifirlaBtn = document.getElementById("kas-sifirla-btn");
+  if (sifirlaBtn) {
+    sifirlaBtn.addEventListener("click", function () {
+      const kayitlar = kayitlariOku();
+      delete kayitlar[seciliKasId];
+      localStorage.setItem("kasOnarimKayitlari", JSON.stringify(kayitlar));
+      haritayiCiz();
+    });
+  }
+
+  const aiBtn = document.getElementById("kas-ai-oneri-btn");
+  if (aiBtn) {
+    aiBtn.addEventListener("click", async function () {
+      const cikti = document.getElementById("kas-ai-cikti");
+      const kayitlar = kayitlariOku();
+      const { carpan } = hizCarpaniHesapla();
+      const ozetListesi = KAS_GRUPLARI.map(function (kas) {
+        const s = yuzdeHesapla(kas, kayitlar[kas.id], carpan);
+        return kas.ad + ": %" + s.yuzde;
+      }).join(", ");
+
+      const apiAnahtari = localStorage.getItem("geminiApiAnahtari");
+      if (!apiAnahtari) {
+        cikti.textContent = "Mevcut durum (" + ozetListesi + "). Yüzdesi %85 üstü olan bölgeleri bugün önceliklendirebilirsin.";
+        return;
+      }
+
+      cikti.textContent = "Biyolojik iyileşme verilerin analiz ediliyor...";
+      const istem =
+        "Sen bilimsel bir spor antrenörüsün. Sporcunun güncel kas iyileşme yüzdeleri: " + ozetListesi +
+        ". Onarım hız çarpanı: " + carpan.toFixed(2) + "x. " +
+        "Bugün hangi kas grubunu çalıştırması gerektiğini, hangisinden uzak durması gerektiğini 2-3 kısa, net Türkçe cümleyle söyle.";
+
+      const modeller = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3-flash-preview"];
+      for (let i = 0; i < modeller.length; i++) {
+        try {
+          const yanit = await fetch(
+            "https://generativelanguage.googleapis.com/v1beta/models/" + modeller[i] + ":generateContent",
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "x-goog-api-key": apiAnahtari },
+              body: JSON.stringify({ contents: [{ parts: [{ text: istem }] }] })
+            }
+          );
+          const veri = await yanit.json();
+          if (veri.candidates && veri.candidates[0]) {
+            cikti.textContent = veri.candidates[0].content.parts[0].text;
+            return;
+          }
+        } catch (e) {}
+      }
+      cikti.textContent = "Güncel durum: " + ozetListesi + ". %85 üstü kaslara odaklan.";
+    });
+  }
+
+  haritayiCiz();
+  setInterval(haritayiCiz, 60000);
 })();
