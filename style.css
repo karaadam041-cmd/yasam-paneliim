@@ -973,3 +973,53 @@ foto-secim-kutu {
   padding: 6px 8px;
   font-size: 0.85rem;
 }
+.haftalik-arsiv-kutu {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.haftalik-ozet-satir {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.haftalik-ozet-hap {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #e2e8f0;
+}
+
+.haftalik-gun-liste {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0;
+}
+
+.haftalik-gun-satir {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  background: rgba(15, 23, 42, 0.7);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 0.85rem;
+}
+
+.acik-yesil {
+  color: #4ade80;
+  font-weight: 700;
+}
+
+.fazla-turuncu {
+  color: #fb923c;
+  font-weight: 700;
+}

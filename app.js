@@ -4679,7 +4679,7 @@ if (makroSifirlaBtn) {
     });
   }
 })();
-// === 1 SANİYELİK FAVORİ ÖĞÜN ŞABLONLARI ===
+// 39. 1 SANİYELİK FAVORİ ÖĞÜN ŞABLONLARI ===
 (function () {
   const sifirlaBtn = document.getElementById("makro-sifirla-btn");
   if (!sifirlaBtn) return;
@@ -4864,4 +4864,175 @@ const aiDoldurBtn = document.getElementById("fav-ai-doldur-btn");
   }
 
   listeyiCiz();
+})();
+// 40. GÜNLÜK BESLENME ARŞİVİ & HAFTALIK KALORİ AÇIĞI RAPORU ===
+(function () {
+  const sifirlaBtn = document.getElementById("makro-sifirla-btn");
+  if (!sifirlaBtn) return;
+
+  const makroKarti = sifirlaBtn.closest(".kart, section") || sifirlaBtn.parentElement.parentElement;
+  if (!makroKarti) return;
+
+  const kutu = document.createElement("div");
+  kutu.className = "haftalik-arsiv-kutu";
+  kutu.id = "haftalik-arsiv-kutu";
+  kutu.innerHTML =
+    "<div style=\"display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;\">" +
+    "<span style=\"font-weight:600; font-size:0.95rem; color:#38bdf8;\">Günlük Kayıtlar & Haftalık Kalori Açığı</span>" +
+    "<div style=\"display:flex; gap:6px; flex-wrap:wrap;\">" +
+    "<button type=\"button\" id=\"arsiv-guncelle-btn\" class=\"bolge-btn\">Bugünü Kaydet</button>" +
+    "<button type=\"button\" id=\"arsiv-ai-yorum-btn\" class=\"bolge-btn aktif\">Haftalık AI Değerlendirme</button>" +
+    "</div></div>" +
+    "<div id=\"haftalik-ozet-satir\" class=\"haftalik-ozet-satir\"></div>" +
+    "<div id=\"haftalik-gun-liste\" class=\"haftalik-gun-liste\"></div>" +
+    "<div id=\"haftalik-ai-cikti\" class=\"gunluk-sonuc\" style=\"display:none;\"></div>";
+
+  makroKarti.appendChild(kutu);
+
+  const ozetSatir = document.getElementById("haftalik-ozet-satir");
+  const gunListe = document.getElementById("haftalik-gun-liste");
+  const aiCikti = document.getElementById("haftalik-ai-cikti");
+  const guncelleBtn = document.getElementById("arsiv-guncelle-btn");
+  const aiYorumBtn = document.getElementById("arsiv-ai-yorum-btn");
+
+  function bugunuArsiveKaydet() {
+    const bugunTarih = new Date().toLocaleDateString("tr-TR");
+    const hedef = JSON.parse(localStorage.getItem("makroHedefleri") || "{}");
+    const bugun = JSON.parse(localStorage.getItem("gunlukMakrolar") || '{"kalori":0,"protein":0,"karb":0,"yag":0}');
+    const akt = JSON.parse(localStorage.getItem("gunlukAktivite") || '{"adim":0,"hareketler":[]}');
+
+    const kilo = Number(hedef.kilo) > 0 ? Number(hedef.kilo) : 70;
+    let yakilan = Math.round((Number(akt.adim) || 0) * 0.00057 * kilo);
+    if (Array.isArray(akt.hareketler)) {
+      for (let i = 0; i < akt.hareketler.length; i++) {
+        yakilan += Number(akt.hareketler[i].kcal) || 0;
+      }
+    }
+    const spor = JSON.parse(localStorage.getItem("tamamlananSporlar") || "[]");
+    if (spor.length > 0) yakilan += 150;
+
+    const bazHedef = Number(hedef.kalori) || 2400;
+    const guncelHedef = bazHedef + yakilan;
+    const alinan = Number(bugun.kalori) || 0;
+    const fark = alinan - guncelHedef;
+
+    let arsiv = JSON.parse(localStorage.getItem("beslenmeGecmisi") || "[]");
+    const kayit = {
+      tarih: bugunTarih,
+      alinan: alinan,
+      yakilan: yakilan,
+      hedef: guncelHedef,
+      fark: fark,
+      protein: Number(bugun.protein) || 0,
+      karb: Number(bugun.karb) || 0,
+      yag: Number(bugun.yag) || 0
+    };
+
+    let bulundu = false;
+    for (let j = 0; j < arsiv.length; j++) {
+      if (arsiv[j].tarih === bugunTarih) {
+        arsiv[j] = kayit;
+        bulundu = true;
+        break;
+      }
+    }
+    if (!bulundu) arsiv.push(kayit);
+
+    arsiv = arsiv.slice(-30);
+    localStorage.setItem("beslenmeGecmisi", JSON.stringify(arsiv));
+  }
+
+  function arsiviCiz() {
+    bugunuArsiveKaydet();
+    const arsiv = JSON.parse(localStorage.getItem("beslenmeGecmisi") || "[]");
+    const son7 = arsiv.slice(-7);
+
+    let topFark = 0;
+    let topProt = 0;
+    let topAlinan = 0;
+    for (let i = 0; i < son7.length; i++) {
+      topFark += Number(son7[i].fark) || 0;
+      topProt += Number(son7[i].protein) || 0;
+      topAlinan += Number(son7[i].alinan) || 0;
+    }
+
+    const gunSayi = son7.length || 1;
+    const ortFark = Math.round(topFark / gunSayi);
+    const ortProt = Math.round(topProt / gunSayi);
+    const ortAlinan = Math.round(topAlinan / gunSayi);
+    const farkMetin = ortFark <= 0 ? Math.abs(ortFark) + " kcal AÇIK" : ortFark + " kcal FAZLA";
+
+    ozetSatir.innerHTML =
+      "<span class=\"haftalik-ozet-hap\">Kayıtlı Gün: " + son7.length + "</span>" +
+      "<span class=\"haftalik-ozet-hap\">Ort. Alınan: " + ortAlinan + " kcal</span>" +
+      "<span class=\"haftalik-ozet-hap\">Ort. Denge: " + farkMetin + "</span>" +
+      "<span class=\"haftalik-ozet-hap\">Ort. Protein: " + ortProt + " g</span>";
+
+    gunListe.innerHTML = "";
+    son7.slice().reverse().forEach(function (g) {
+      const satir = document.createElement("div");
+      satir.className = "haftalik-gun-satir";
+      const durumSinif = g.fark <= 0 ? "acik-yesil" : "fazla-turuncu";
+      const durumYazi = g.fark <= 0 ? Math.abs(g.fark) + " kcal açık" : "+" + g.fark + " kcal fazla";
+
+      satir.innerHTML =
+        "<span><strong>" + g.tarih + "</strong> | Alınan: " + g.alinan + " kcal (Hedef: " + g.hedef + ") | Prot: " + g.protein + "g</span>" +
+        "<span class=\"" + durumSinif + "\">" + durumYazi + "</span>";
+      gunListe.appendChild(satir);
+    });
+  }
+
+  if (guncelleBtn) {
+    guncelleBtn.addEventListener("click", arsiviCiz);
+  }
+
+  makroKarti.addEventListener("click", function () {
+    setTimeout(arsiviCiz, 400);
+  });
+
+  if (aiYorumBtn) {
+    aiYorumBtn.addEventListener("click", async function () {
+      arsiviCiz();
+      const arsiv = JSON.parse(localStorage.getItem("beslenmeGecmisi") || "[]").slice(-7);
+      const apiAnahtari = localStorage.getItem("geminiApiAnahtari");
+      if (!apiAnahtari) {
+        aiCikti.style.display = "block";
+        aiCikti.textContent = "Önce Gemini API anahtarını kaydetmelisin.";
+        return;
+      }
+
+      aiCikti.style.display = "block";
+      aiCikti.textContent = "AI son 7 günlük beslenme ve kalori dengeni inceliyor...";
+
+      const ozetVeri = arsiv.map(function (g) {
+        return g.tarih + ": Alınan " + g.alinan + " kcal, Hedef " + g.hedef + " kcal, Fark " + g.fark + " kcal, Protein " + g.protein + "g, Karb " + g.karb + "g, Yağ " + g.yag + "g";
+      }).join(" | ");
+
+      const istem =
+        "Kullanıcının son günlere ait beslenme kayıtları: " + ozetVeri + ". " +
+        "Bu verilere göre bu haftayı kısaca özetle ve önümüzdeki hafta neyi artırıp neyi azaltması gerektiğini 3-4 net maddeyle yaz. Kullanıcıya soru sorma.";
+
+      const modeller = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3-flash-preview"];
+      for (let i = 0; i < modeller.length; i++) {
+        try {
+          const yanit = await fetch(
+            "https://generativelanguage.googleapis.com/v1beta/models/" + modeller[i] + ":generateContent?key=" + apiAnahtari,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ contents: [{ parts: [{ text: istem }] }] })
+            }
+          );
+          const veri = await yanit.json();
+          if (veri.candidates && veri.candidates[0]) {
+            aiCikti.textContent = veri.candidates[0].content.parts[0].text;
+            return;
+          }
+        } catch (e) {}
+      }
+      aiCikti.textContent = "AI şu an yanıt veremedi, birazdan tekrar dene.";
+    });
+  }
+
+  arsiviCiz();
 })();
