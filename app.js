@@ -297,7 +297,6 @@ diyetiCiz();
 tarifleriCiz();
 suGuncelle();
 // 7. HAFTALIK GELİŞİM FOTOĞRAFLARI (IndexedDB - Büyük Hafıza)
-(indexedDB + Chart.js)
 let kiloGrafikNesnesi = null;
 
 function dbAc() {
@@ -1181,8 +1180,6 @@ if (hareket.yardimciKaslar && hareket.yardimciKaslar.length > 0) {
 
 bolgeMetniHtml += "</div>";
 
-bolgeMetniHtml += "</div>";
-
   detayKutu.innerHTML =
     '<div class="kart-baslik">' +
       "<span>" + hareket.isim + "</span>" +
@@ -1192,8 +1189,6 @@ bolgeMetniHtml += "</div>";
       '<div><small style="color:#10b981; font-weight:600; margin-right:6px;">Çok iyi çalıştırır:</small>' + anaRozetler + "</div>" +
       (yardimciRozetler ? '<div><small style="color:#f59e0b; font-weight:600; margin-right:6px;">Kısmen çalıştırır:</small>' + yardimciRozetler + "</div>" : "") +
     "</div>" +
-    vucutSvgOlustur(hareket.anaBolgeler, hareket.yardimciBolgeler) +
-
     vucutSvgOlustur(hareket.anaBolgeler, hareket.yardimciBolgeler) +
   bolgeMetniHtml +
 
@@ -1831,7 +1826,7 @@ if (aiBeslenmeBtn) {
         const veri = await yanit.json();
         if (veri.candidates && veri.candidates[0]) {
           cikti.textContent = veri.candidates[0].content.parts[0].text;
-          return "[Arka plan bilgisi - buna cevap verme ve soru sorma: " + hafiza + "] ";
+          return;
         }
       } catch (e) {}
     }
@@ -2086,8 +2081,8 @@ function basariKartiIndir(gunAdi, sureMetni, hareketSayisi) {
 
   // İstatistik Kutuları
   const bugunMakro = JSON.parse(localStorage.getItem("gunlukMakrolar") || '{"protein":0,"kalori":0}');
-  const suMl = Number(localStorage.getItem("gunlukSu") || 0);
-  const suLitre = (suMl / 1000).toFixed(2) + " L";
+  const suDeger = Number(localStorage.getItem("gunlukSu") || 0);
+  const suLitre = suDeger.toFixed(2) + " L";
 
   const kutular = [
     { baslik: "Toplam Süre", deger: sureMetni, y: 310 },
@@ -2683,9 +2678,9 @@ function gunlukHatirlatmaKontrol() {
   const bugun = new Date().toLocaleDateString("tr-TR");
   if (saat < 16 || localStorage.getItem("sonBildirimTarihi") === bugun) return;
 
-  const suMl = Number(localStorage.getItem("gunlukSu") || 0);
-  if (suMl < 2000) {
-    bildirimGonder("Su Hatırlatıcısı", "Bugün şu ana kadar " + (suMl / 1000).toFixed(2) + " L su içtin. Hedefe ulaşmayı unutma!");
+  const suDeger = Number(localStorage.getItem("gunlukSu") || 0);
+  if (suDeger < 2) {
+    bildirimGonder("Su Hatırlatıcısı", "Bugün şu ana kadar " + suDeger.toFixed(2) + " L su içtin. Hedefe ulaşmayı unutma!");
     localStorage.setItem("sonBildirimTarihi", bugun);
   }
 }
@@ -4230,145 +4225,6 @@ function nabizDurumYorumu(bpm) {
 })();
 // 37. HEDEF BAZLI TEMPO & TUT (GERİLİM SÜRESİ) KOÇU ===
 (function () {
-  const hedefSec = document.getElementById("tempo-hedef-sec");
-  const baslatBtn = document.getElementById("tempo-baslat-btn");
-  const durdurBtn = document.getElementById("tempo-durdur-btn");
-  const fazYazi = document.getElementById("tempo-faz-yazi");
-  const tutYazi = document.getElementById("tempo-tut-yazi");
-
-  if (!hedefSec || !baslatBtn || !durdurBtn) return;
-
-  const profiller = {
-    hacim: { ad: "Hacim", indir: 3, bekle: 1, kaldir: 1, hedefTut: 45 },
-    kuvvet: { ad: "Kuvvet", indir: 2, bekle: 0, kaldir: 1, hedefTut: 18 },
-    dayaniklilik: { ad: "Dayanıklılık", indir: 2, bekle: 0, kaldir: 1, hedefTut: 54 },
-    patlayici: { ad: "Patlayıcı", indir: 1, bekle: 1, kaldir: 1, hedefTut: 18 }
-  };
-
-  let zamanlayici = null;
-  let gecenSn = 0;
-  let tekrar = 0;
-  let uyarildiMi = false;
-  let tekSesCtx = null;
-  let ekranKilidi = null;
-
-  async function ekranUyanikTut(acikMi) {
-    try {
-      if (acikMi && "wakeLock" in navigator && !ekranKilidi) {
-        ekranKilidi = await navigator.wakeLock.request("screen");
-      } else if (!acikMi && ekranKilidi) {
-        await ekranKilidi.release();
-        ekranKilidi = null;
-      }
-    } catch (e) {}
-  }
-
-  function tonCal(frekans, sure) {
-    try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!tekSesCtx) tekSesCtx = new AudioCtx();
-      if (tekSesCtx.state === "suspended") tekSesCtx.resume();
-      const osc = tekSesCtx.createOscillator();
-      const gain = tekSesCtx.createGain();
-      osc.type = "sine";
-      osc.frequency.value = frekans;
-      gain.gain.value = 0.08;
-      osc.connect(gain);
-      gain.connect(tekSesCtx.destination);
-      osc.start();
-      osc.stop(tekSesCtx.currentTime + sure);
-    } catch (e) {}
-  }{
-    try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      const ctx = new AudioCtx();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.value = frekans;
-      gain.gain.value = 0.08;
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + sure);
-    } catch (e) {}
-  }
-
-  function durumGuncelle() {
-    const p = profiller[hedefSec.value] || profiller.hacim;
-    tutYazi.textContent = "TUT: " + gecenSn + " / " + p.hedefTut + " sn | Tekrar: " + tekrar;
-  }
-
-  function tempoyuDurdur() {
-    if (zamanlayici) {
-      clearInterval(zamanlayici);
-      zamanlayici = null;
-    }
-    baslatBtn.style.display = "inline-block";
-    durdurBtn.style.display = "none";
-    fazYazi.textContent = "Set tamamlandı (" + gecenSn + " sn TUT)";
-  }
-
-  hedefSec.addEventListener("change", function () {
-    gecenSn = 0;
-    tekrar = 0;
-    durumGuncelle();
-  });
-
-  baslatBtn.addEventListener("click", function () {
-    ekranUyanikTut(true)
-    const p = profiller[hedefSec.value] || profiller.hacim;
-    const turSure = p.indir + p.bekle + p.kaldir;
-
-    gecenSn = 0;
-    tekrar = 0;
-    uyarildiMi = false;
-    baslatBtn.style.display = "none";
-    durdurBtn.style.display = "inline-block";
-
-    if (typeof sesliKonus === "function") sesliKonus(p.ad + " temposu başlıyor");
-    durumGuncelle();
-
-    zamanlayici = setInterval(function () {
-      const turIci = gecenSn % turSure;
-      let faz = "";
-
-      if (turIci < p.indir) {
-        faz = "İndir (" + (turIci + 1) + "/" + p.indir + ")";
-        tonCal(320, 0.07);
-        if (turIci === 0 && navigator.vibrate) navigator.vibrate(35);
-      } else if (turIci < p.indir + p.bekle) {
-        faz = "Bekle (" + (turIci - p.indir + 1) + "/" + p.bekle + ")";
-        tonCal(440, 0.07);
-      } else {
-        faz = "Kaldır (" + (turIci - p.indir - p.bekle + 1) + "/" + p.kaldir + ")";
-        tonCal(660, 0.1);
-        if (turIci === p.indir + p.bekle && navigator.vibrate) navigator.vibrate(65);
-      }
-
-      fazYazi.textContent = faz;
-      gecenSn++;
-
-      if (gecenSn % turSure === 0) {
-        tekrar++;
-      }
-
-      if (!uyarildiMi && gecenSn >= p.hedefTut) {
-        uyarildiMi = true;
-        if (typeof sesliKonus === "function") sesliKonus("Hedef gerilim süresi tamamlandı");
-        if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
-      }
-
-      durumGuncelle();
-    }, 1000);
-  });
-
-  durdurBtn.addEventListener("click", tempoyuDurdur);
-  ekranUyanikTut(false)
-  durumGuncelle();
-})();
-// 37. HEDEF BAZLI TEMPO & TUT (GERİLİM SÜRESİ) KOÇU ===
-(function () {
   const modalKutu = document.querySelector(".antrenman-modal-kutu");
   const sesliBtn = document.getElementById("modal-sesli-komut-btn");
   const tempoKutu = document.getElementById("tempo-koc-kutu");
@@ -5238,11 +5094,12 @@ const aiDoldurBtn = document.getElementById("fav-ai-doldur-btn");
 
     if (ekleSu > 0) {
       const suMevcut = Number(localStorage.getItem("gunlukSu")) || 0;
-      const yeniSu = suMevcut + ekleSu;
+      const yeniSu = suMevcut + (ekleSu / 1000);
       localStorage.setItem("gunlukSu", String(yeniSu));
       localStorage.setItem("sonSuTarihi", bugun);
+      if (typeof suLitre !== "undefined") suLitre = yeniSu;
       const suSayacEl = document.getElementById("su-sayac");
-      if (suSayacEl) suSayacEl.textContent = (yeniSu / 1000).toFixed(2) + " L";
+      if (suSayacEl) suSayacEl.textContent = yeniSu.toFixed(2) + " L";
     }
     if (s.ogun && (Number(s.ogun.kcal) > 0 || Number(s.ogun.kalori) > 0)) {
       const m = JSON.parse(localStorage.getItem("gunlukMakrolar") || '{"kalori":0,"protein":0,"karb":0,"yag":0,"ogunler":[]}');
@@ -5292,12 +5149,7 @@ const aiDoldurBtn = document.getElementById("fav-ai-doldur-btn");
       durum.textContent = "Önce bir komut yaz veya söyle.";
       return;
     }
-    const apiAnahtari = localStorage.getItem("geminiApiAnahtari");
-    if (!apiAnahtari) {
-      durum.textContent = "Önce Gemini API anahtarını kaydetmelisin.";
-      return;
-    }
-
+    
     durum.textContent = "AI komutu ayrıştırıyor ve ilgili panellere işliyor...";
 
     const istem =
@@ -5306,6 +5158,33 @@ const aiDoldurBtn = document.getElementById("fav-ai-doldur-btn");
         "ÖNEMLİ: Eğer cümlede bir yemek veya içecek geçiyorsa ama kalorisi yazılmamışsa, Türkiye standart porsiyonlarına göre GERÇEKÇİ tahmini kcal, p (protein g), k (karb g), y (yağ g) değerlerini mutlaka hesaplayıp yaz (asla 0 bırakma). " +
         "Format: {\"ekleAdim\": tam sayi, \"ekleSuMl\": tam sayi, \"ogun\": {\"ad\": \"...\", \"kcal\": 0, \"p\": 0, \"k\": 0, \"y\": 0}, \"egzersiz\": {\"ad\": \"...\", \"kcal\": 0}, \"ozet\": \"Kısa Türkçe özet\"} " +
         "Cümle: " + komut;
+
+   // Önce kendi güvenli backend (/api/ai) sunucumuzu dene
+      let sunucuHata = "";
+      try {
+        const sunucuYanit = await fetch("/api/ai", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ istem: istem })
+        });
+        const sunucuVeri = await sunucuYanit.json().catch(function () { return {}; });
+        if (sunucuYanit.ok) {
+          const eslesme = (sunucuVeri.cevap || "").match(/\{[\s\S]*\}/);
+          if (eslesme) {
+            aksiyonlariUygula(JSON.parse(eslesme[0]));
+            input.value = "";
+            return;
+          }
+        } else if (sunucuVeri && sunucuVeri.hata) {
+          sunucuHata = sunucuVeri.hata;
+        }
+      } catch (e) {}
+
+      const apiAnahtari = localStorage.getItem("geminiApiAnahtari");
+      if (!apiAnahtari || apiAnahtari === "SUNUCU_PROXY_AKTIF") {
+        durum.textContent = sunucuHata || "AI komutu anlayamadı, birazdan tekrar dene.";
+        return;
+      }
 
     const modeller = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3-flash-preview"];
     for (let i = 0; i < modeller.length; i++) {
@@ -5419,7 +5298,7 @@ const aiDoldurBtn = document.getElementById("fav-ai-doldur-btn");
     try {
       const gunlukler = JSON.parse(localStorage.getItem("sesliGunlukKayitlari") || "[]");
       if (gunlukler.length > 0) {
-        const sonStres = Number(gunlukler[0].stres) || 0;
+        const sonStres = Number(gunlukler[gunlukler.length - 1].stres) || 0;
         if (sonStres >= 7) {
           carpan -= 0.12;
           notlar.push("Yüksek stres (-%12 hız)");
@@ -5581,4 +5460,2082 @@ const aiDoldurBtn = document.getElementById("fav-ai-doldur-btn");
 
   haritayiCiz();
   setInterval(haritayiCiz, 60000);
+})();
+//  43. BACKEND SUNUCU SENKRONİZASYONU (GET / POST) ===
+(function () {
+  if (document.getElementById("sunucu-senkron-bar")) return;
+
+  function tumLocalStorageTopla() {
+    const paket = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const anahtar = localStorage.key(i);
+      if (anahtar === "geminiApiAnahtari") continue;
+      paket[anahtar] = localStorage.getItem(anahtar);
+    }
+    return paket;
+  }
+
+  async function sunucuyaKaydet(durumYazi) {
+    const res = await fetch("/api/veriler", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(tumLocalStorageTopla())
+    });
+    const sonuc = await res.json();
+    if (sonuc.tamam && durumYazi) {
+      durumYazi.textContent = "🟢 Sunucu ile senkron (" + new Date().toLocaleTimeString("tr-TR") + ")";
+    }
+  }
+
+  fetch("/api/durum")
+    .then(function (yanit) {
+      if (!yanit.ok) throw new Error("Sunucu yok");
+      return yanit.json();
+    })
+    .then(async function (bilgi) {
+      const tarifBolumu = document.getElementById("tarifler");
+      const hedef = tarifBolumu || document.getElementById("sekme-cubugu") || document.querySelector("main");
+      if (!hedef) return;
+
+      const bar = document.createElement("div");
+      bar.id = "sunucu-senkron-bar";
+      bar.style.cssText =
+        "margin:10px 0; padding:10px 14px; border-radius:10px; background:rgba(15,23,42,0.85); border:1px solid rgba(56,189,248,0.3); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; font-size:0.82rem;";
+
+      bar.innerHTML =
+        '<span id="sunucu-durum-yazi" style="color:#7dd3fc;">🟢 Sunucu Bağlı (' + (bilgi.sunucuSaati || "") + ')</span>' +
+        '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
+        '  <button type="button" id="sunucu-kaydet-btn" class="kucuk-btn" style="background:#0284c7; color:#fff; border:none;">Şimdi Yedekle</button>' +
+        '  <button type="button" id="sunucu-cek-btn" class="kucuk-btn ikincil">Sunucudan Geri Yükle</button>' +
+        '</div>';
+
+      if (tarifBolumu) {
+        tarifBolumu.insertBefore(bar, tarifBolumu.firstChild);
+      } else if (hedef.parentNode) {
+        hedef.parentNode.insertBefore(bar, hedef.nextSibling);
+      }
+
+      const durumYazi = document.getElementById("sunucu-durum-yazi");
+
+      // Tarayıcı boşsa ama sunucuda kayıt varsa otomatik çek
+      if (localStorage.length <= 2) {
+        try {
+          const r = await fetch("/api/veriler");
+          const s = await r.json();
+          const v = s.veriler || {};
+          if (Object.keys(v).length > 0) {
+            Object.keys(v).forEach(function (k) { localStorage.setItem(k, v[k]); });
+            location.reload();
+            return;
+          }
+        } catch (e) {}
+      }
+
+      document.getElementById("sunucu-kaydet-btn").addEventListener("click", function () {
+        durumYazi.textContent = "Yedekleniyor...";
+        sunucuyaKaydet(durumYazi);
+      });
+
+      document.getElementById("sunucu-cek-btn").addEventListener("click", async function () {
+        durumYazi.textContent = "Sunucudan çekiliyor...";
+        const res = await fetch("/api/veriler");
+        const sonuc = await res.json();
+        const veriler = sonuc.veriler || {};
+        if (Object.keys(veriler).length === 0) {
+          durumYazi.textContent = "Sunucuda henüz kayıtlı veri yok.";
+          return;
+        }
+        Object.keys(veriler).forEach(function (k) {
+          localStorage.setItem(k, veriler[k]);
+        });
+        location.reload();
+      });
+
+      // Her 30 saniyede bir arka planda otomatik yedekle
+      setInterval(function () {
+        sunucuyaKaydet(durumYazi);
+      }, 30000);
+    })
+    .catch(function () {});
+})();
+// === 42. TÜM AI ÖZELLİKLERİNİ SUNUCU PROXY'SİNE (/api/ai) BAĞLA ===
+(function () {
+  let sunucuAiAktif = false;
+  let sonHataZamani = 0;
+  const orijinalFetch = window.fetch.bind(window);
+  const orijinalGetItem = Storage.prototype.getItem;
+
+  Storage.prototype.getItem = function (anahtar) {
+    const deger = orijinalGetItem.call(this, anahtar);
+    if (anahtar === "geminiApiAnahtari" && !deger && sunucuAiAktif) {
+      return "SUNUCU_PROXY_AKTIF";
+    }
+    return deger;
+  };
+
+  window.fetch = async function (url, ayarlar) {
+    if (
+      sunucuAiAktif &&
+      typeof url === "string" &&
+      url.indexOf("generativelanguage.googleapis.com") !== -1
+    ) {
+      if (Date.now() - sonHataZamani < 3000) {
+        return new Response(JSON.stringify({ error: { message: "Son AI istegi basarisiz oldu." } }), {
+          status: 502,
+          headers: { "Content-Type": "application/json" }
+        });
+      }
+      try {
+        const govde = ayarlar && ayarlar.body ? JSON.parse(ayarlar.body) : {};
+        const sunucuYanit = await window.fetch("/api/ai", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: govde.contents })
+        });
+        const veri = await sunucuYanit.json();
+        if (sunucuYanit.ok && veri.cevap) {
+          return new Response(
+            JSON.stringify({
+              candidates: [{ content: { parts: [{ text: veri.cevap }] } }]
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          );
+        }
+        sonHataZamani = Date.now();
+        return new Response(JSON.stringify({ error: veri }), {
+          status: 502,
+          headers: { "Content-Type": "application/json" }
+        });
+      } catch (e) {
+        sonHataZamani = Date.now();
+      }
+    }
+    return orijinalFetch(url, ayarlar);
+  };
+
+  orijinalFetch("/api/durum")
+    .then(function (r) {
+      if (r.ok) sunucuAiAktif = true;
+    })
+    .catch(function () {});
+})();
+// === 43. PAKET MAĞAZASI, ALAKART SEPET VE MODÜL KİLİTLEME ===
+(function () {
+  var MODUL_ANAHTAR = "kullaniciModulleri";
+  var VARSAYILAN_MODULLER = ["nabiz", "refleks", "nefes", "vucut_radari", "kas_haritasi", "simulasyon", "yorgunluk_sensoru", "ai_komut", "proaktif_koc", "sesli_gunluk", "arkadas_serisi"];
+
+  var MODULLER = [
+    { id: "nabiz", ad: "Kamera Nabız Ölçümü (PPG)", paket: "biyometri", fiyat: 29, aciklama: "15 sn otomatik kamera ölçümü ve nabız yorumu", idAdaylari: ["nabiz-bolumu"] },
+    { id: "refleks", ad: "Refleks Hızı Testi", paket: "biyometri", fiyat: 19, aciklama: "Görsel tepki süresi ölçümü ve skor takibi", idAdaylari: ["refleks-bolumu", "refleks-alani"] },
+    { id: "nefes", ad: "4-7-8 Nefes Koçu", paket: "biyometri", fiyat: 19, aciklama: "Rehberli stres azaltıcı nefes egzersizi", idAdaylari: ["nefes-bolumu", "nefes-egzersizi"] },
+    { id: "vucut_radari", ad: "Vücut Erken Uyarı Radarı", paket: "biyometri", fiyat: 39, aciklama: "Biyometrik hazırbulunuşluk skoru ve 7 günlük tutarlılık şeridi", idAdaylari: ["vucut-radar-karti"] },
+    { id: "kas_haritasi", ad: "Canlı Kas Onarım Haritası", paket: "sporcu", fiyat: 39, aciklama: "6 kas grubu SVG haritası + protein/stres hız hesabı", idAdaylari: ["kas-onarim-bolumu"] },
+    { id: "simulasyon", ad: "12 Haftalık Kilo Simülatörü", paket: "sporcu", fiyat: 29, aciklama: "Kalori dengesine göre 12 haftalık hedef tahmini", idAdaylari: ["kilo-simulator-bolumu", "hedef-simulator"] },
+    { id: "yorgunluk_sensoru", ad: "Yorgunluk & CNS Sensörü", paket: "sporcu", fiyat: 39, aciklama: "Uyku, kas ağrısı ve nabızdan merkezi sinir sistemi yük analizi", idAdaylari: ["yorgunluk-sensor-karti"] },
+    { id: "ai_komut", ad: "Tek Cümle AI Komuta Merkezi", paket: "ai", fiyat: 49, aciklama: "Doğal cümleden otomatik su, kalori ve makro işleme", idAdaylari: ["ai-komut-merkezi", "ai-komuta-kutu"] },
+    { id: "proaktif_koc", ad: "Aksiyon Alan Proaktif AI Koç", paket: "ai", fiyat: 35, aciklama: "Verilerini tarayıp tek tıkla aksiyon butonları üretir", idAdaylari: ["proaktif-koc-kutu"] },
+    { id: "sesli_gunluk", ad: "Sesli Günlük & Stres Analizi", paket: "ai", fiyat: 29, aciklama: "Sesli notlarından AI duygu, stres ve uyku analizi", idAdaylari: ["sesli-gunluk-bolumu", "sesli-gunluk"] },
+    { id: "arkadas_serisi", ad: "Arkadaş Serileri", paket: "hepsi", fiyat: 29, aciklama: "Arkadaşlarının günlük seri ve aktiflik durumunu takip et", idAdaylari: ["arkadas-serisi-karti"] }
+  ];
+
+  var PAKETLER = [
+    {
+      id: "biyometri",
+      ad: "Vücut & Sensör Paketi",
+      fiyat: 59,
+      moduller: ["nabiz", "refleks", "nefes", "vucut_radari"],
+      aciklama: "Kamera nabız, refleks testi, nefes koçu ve vücut erken uyarı radarı."
+    },
+    {
+      id: "sporcu",
+      ad: "Sporcu Bilimi Paketi",
+      fiyat: 69,
+      moduller: ["kas_haritasi", "simulasyon", "yorgunluk_sensoru"],
+      aciklama: "Canlı kas onarım haritası, kilo simülatörü ve Yorgunluk & CNS Sensörü."
+    },
+    {
+      id: "ai",
+      ad: "AI Kişisel Koç Paketi",
+      fiyat: 89,
+      moduller: ["ai_komut", "proaktif_koc", "sesli_gunluk"],
+      aciklama: "Sınırsız tek cümle AI komut, proaktif koç ve sesli günlük analizi."
+    },
+    {
+      id: "hepsi",
+      ad: "Tam Paket (Hepsi Açık)",
+      fiyat: 169,
+      moduller: VARSAYILAN_MODULLER.slice(),
+      aciklama: "Sitedeki tüm 11 sensör, spor, yorgunluk ve yapay zeka modülleri."
+    }
+  ];
+
+  var sepet = [];
+  var aktifSekme = "paketler";
+
+  function sahipOlunanlariGetir() {
+    try {
+      var kayit = localStorage.getItem(MODUL_ANAHTAR);
+      if (!kayit) {
+        localStorage.setItem(MODUL_ANAHTAR, "[]");
+        return [];
+      }
+      var parsed = JSON.parse(kayit);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function sahipOlunanlariKaydet(liste) {
+    localStorage.setItem(MODUL_ANAHTAR, JSON.stringify(liste));
+    modulleriUygula();
+    butonMetniniGuncelle();
+    window.dispatchEvent(new Event("modullerGuncellendi"));
+    try {
+      var ak = JSON.parse(localStorage.getItem("aktifKullanici") || "null");
+      if (ak && ak.id) {
+        fetch("/api/kullanici-kaydet", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kullaniciId: ak.id, moduller: liste })
+        }).catch(function () {});
+      }
+    } catch (e) {}
+  }
+
+  function modulElemaniniBul(modul) {
+    for (var i = 0; i < modul.idAdaylari.length; i++) {
+      var el = document.getElementById(modul.idAdaylari[i]);
+      if (el) return el;
+    }
+    return null;
+  }
+
+  function modulleriUygula() {
+    var sahip = sahipOlunanlariGetir();
+    for (var i = 0; i < MODULLER.length; i++) {
+      var m = MODULLER[i];
+      var el = modulElemaniniBul(m);
+      if (!el) continue;
+
+      var eskiPerde = el.querySelector(".modul-kilit-perde");
+      if (eskiPerde) eskiPerde.remove();
+
+      if (sahip.indexOf(m.id) !== -1) {
+        el.classList.remove("modul-kilitli-kapsayici");
+      } else {
+        el.classList.add("modul-kilitli-kapsayici");
+        var perde = document.createElement("div");
+        perde.className = "modul-kilit-perde";
+        perde.innerHTML =
+          "<h4>🔒 " + m.ad + "</h4>" +
+          "<p>" + m.aciklama + "</p>" +
+          "<button type='button' class='modul-ac-btn' data-modul-ac='" + m.id + "'>Paketten Aç (" + m.fiyat + " TL)</button>";
+        el.appendChild(perde);
+      }
+    }
+  }
+
+  function butonMetniniGuncelle() {
+    var btn = document.getElementById("magaza-ac-btn");
+    if (!btn) return;
+    var sayi = sahipOlunanlariGetir().length;
+    btn.textContent = "🛒 Paket Mağazası (" + sayi + "/" + MODULLER.length + ")";
+  }
+
+  function ustButonEkle() {
+    if (document.getElementById("magaza-ac-btn")) return;
+    var btn = document.createElement("button");
+    btn.id = "magaza-ac-btn";
+    btn.type = "button";
+    btn.className = "magaza-tetik-btn";
+    btn.onclick = function () { magazayiAc(); };
+
+    var hedef = document.getElementById("paket-ust-serit") || document.querySelector(".durum-cubugu") || document.querySelector("header") || document.body;
+    if (hedef === document.body) {
+      btn.style.position = "fixed";
+      btn.style.top = "12px";
+      btn.style.right = "12px";
+      btn.style.zIndex = "999";
+    }
+    hedef.appendChild(btn);
+    butonMetniniGuncelle();
+  }
+
+  function modalOlustur() {
+    if (document.getElementById("paket-magaza-modal")) return;
+    var modal = document.createElement("div");
+    modal.id = "paket-magaza-modal";
+    modal.className = "magaza-modal-arka";
+    modal.innerHTML =
+      "<div class='magaza-modal-kutu'>" +
+        "<div class='magaza-ust'>" +
+          "<h2>🛒 Yaşam Panelim — Paket Mağazası</h2>" +
+          "<button type='button' class='magaza-kapat' id='magaza-kapat-btn'>Kapat ✕</button>" +
+        "</div>" +
+        "<div class='kod-giris-kutu'>" +
+          "<input type='text' id='aktivasyon-kod-input' placeholder='Aktivasyon / Kupon Kodu (örn. TAM-TEST-2026)'>" +
+          "<button type='button' class='modul-ac-btn' id='aktivasyon-kod-btn'>Kodu Kullan</button>" +
+          "<span id='aktivasyon-kod-durum' style='font-size:12px;color:#94a3b8;width:100%;'></span>" +
+        "</div>" +
+        "<div class='magaza-sekmeler'>" +
+          "<button type='button' class='magaza-sekme-btn aktif' data-magaza-sekme='paketler'>Hazır Paketler</button>" +
+          "<button type='button' class='magaza-sekme-btn' data-magaza-sekme='alakart'>Kendi Paketini Oluştur (Alakart)</button>" +
+        "</div>" +
+        "<div id='magaza-icerik'></div>" +
+        "<div class='demo-cubuk'>" +
+          "<span>Paket Kontrolü:</span>" +
+          "<div style='display:flex;gap:8px;'>" +
+            "<button type='button' class='demo-mini-btn' id='demo-ucretsiz-btn'>Ücretsiz Moda Dön</button>" +
+          "</div>" +
+        "</div>" +
+      "</div>";
+    document.body.appendChild(modal);
+
+    document.getElementById("magaza-kapat-btn").onclick = function () {
+      modal.classList.remove("acik");
+    };
+    modal.onclick = function (e) {
+      if (e.target === modal) modal.classList.remove("acik");
+    };
+
+    var sekmeBtnler = modal.querySelectorAll("[data-magaza-sekme]");
+    for (var i = 0; i < sekmeBtnler.length; i++) {
+      sekmeBtnler[i].onclick = function () {
+        aktifSekme = this.getAttribute("data-magaza-sekme");
+        for (var j = 0; j < sekmeBtnler.length; j++) {
+          sekmeBtnler[j].classList.remove("aktif");
+        }
+        this.classList.add("aktif");
+        magazayiCiz();
+      };
+    }
+
+    document.getElementById("demo-ucretsiz-btn").onclick = function () {
+      sepet = [];
+      sahipOlunanlariKaydet([]);
+      magazayiCiz();
+    };
+    document.getElementById("aktivasyon-kod-btn").onclick = function () {
+      var inp = document.getElementById("aktivasyon-kod-input");
+      var drm = document.getElementById("aktivasyon-kod-durum");
+      var kod = (inp.value || "").trim();
+      if (!kod) { drm.style.color = "#f87171"; drm.textContent = "Lütfen bir kod gir."; return; }
+      var kId = "";
+      try { var ak = JSON.parse(localStorage.getItem("aktifKullanici") || "null"); if (ak && ak.id) kId = ak.id; } catch (e) {}
+      drm.style.color = "#94a3b8";
+      drm.textContent = "Kod doğrulanıyor...";
+      fetch("/api/kod-kullan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kod: kod, kullaniciId: kId })
+      })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (res) {
+          if (!res.ok || !res.d.basarili) {
+            drm.style.color = "#f87171";
+            drm.textContent = (res.d && res.d.hata) ? res.d.hata : "Kod geçersiz.";
+            return;
+          }
+          var guncel = sahipOlunanlariGetir();
+          var yeniler = res.d.acilanModuller || [];
+          for (var i = 0; i < yeniler.length; i++) {
+            if (guncel.indexOf(yeniler[i]) === -1) guncel.push(yeniler[i]);
+          }
+          sahipOlunanlariKaydet(guncel);
+          inp.value = "";
+          drm.style.color = "#34d399";
+          drm.textContent = "✓ " + (res.d.mesaj || "Paket aktif edildi!");
+          magazayiCiz();
+        })
+        .catch(function () {
+          drm.style.color = "#f87171";
+          drm.textContent = "Sunucuya bağlanılamadı.";
+        });
+    };
+  }
+
+  function magazayiAc(vurgulanacakModulId) {
+    modalOlustur();
+    if (vurgulanacakModulId) {
+      aktifSekme = "alakart";
+      if (sepet.indexOf(vurgulanacakModulId) === -1) sepet.push(vurgulanacakModulId);
+      var sekmeBtnler = document.querySelectorAll("[data-magaza-sekme]");
+      for (var i = 0; i < sekmeBtnler.length; i++) {
+        sekmeBtnler[i].classList.toggle("aktif", sekmeBtnler[i].getAttribute("data-magaza-sekme") === "alakart");
+      }
+    }
+    magazayiCiz();
+    document.getElementById("paket-magaza-modal").classList.add("acik");
+  }
+
+  function magazayiCiz() {
+    var icerik = document.getElementById("magaza-icerik");
+    if (!icerik) return;
+    var sahip = sahipOlunanlariGetir();
+    var html = "";
+
+    if (aktifSekme === "paketler") {
+      html += "<div class='magaza-izgara'>";
+      for (var i = 0; i < PAKETLER.length; i++) {
+        var p = PAKETLER[i];
+        var tamSahip = p.moduller.every(function (m) { return sahip.indexOf(m) !== -1; });
+        html += "<div class='paket-kart" + (tamSahip ? " sahip" : "") + "'>";
+        html += "<div><h3 style='margin:0 0 6px 0;font-size:16px;'>" + p.ad + "</h3>";
+        html += "<div class='paket-fiyat'>" + p.fiyat + " TL <span style='font-size:12px;color:#94a3b8;font-weight:400;'>/ ay</span></div>";
+        html += "<p style='font-size:13px;color:#94a3b8;margin:8px 0;'>" + p.aciklama + "</p>";
+        html += "<ul class='paket-ozellik-liste'>";
+        for (var k = 0; k < p.moduller.length; k++) {
+          var modObj = MODULLER.filter(function (x) { return x.id === p.moduller[k]; })[0];
+          if (modObj) html += "<li>" + modObj.ad + "</li>";
+        }
+        html += "</ul></div>";
+        if (tamSahip) {
+          html += "<button type='button' class='paket-sec-btn aktif-btn'>✓ Paket Aktif</button>";
+        } else {
+          html += "<button type='button' class='paket-sec-btn' data-paket-al='" + p.id + "'>Paketi Seç / Kod Gir</button>";
+        }
+        html += "</div>";
+      }
+      html += "</div>";
+    } else {
+      html += "<div class='magaza-izgara'>";
+      for (var mIdx = 0; mIdx < MODULLER.length; mIdx++) {
+        var m = MODULLER[mIdx];
+        var acikMi = sahip.indexOf(m.id) !== -1;
+        var sepetteMi = sepet.indexOf(m.id) !== -1;
+        html += "<div class='paket-kart" + (acikMi ? " sahip" : "") + "'>";
+        html += "<div><h3 style='margin:0 0 6px 0;font-size:15px;'>" + m.ad + "</h3>";
+        html += "<div class='paket-fiyat'>" + m.fiyat + " TL</div>";
+        html += "<p style='font-size:13px;color:#94a3b8;margin:8px 0 0 0;'>" + m.aciklama + "</p></div>";
+        if (acikMi) {
+          html += "<button type='button' class='paket-sec-btn aktif-btn'>✓ Aktif</button>";
+        } else if (sepetteMi) {
+          html += "<button type='button' class='paket-sec-btn' style='background:#ef4444;' data-sepet-degis='" + m.id + "'>Sepetten Çıkar</button>";
+        } else {
+          html += "<button type='button' class='paket-sec-btn' data-sepet-degis='" + m.id + "'>+ Sepete Ekle</button>";
+        }
+        html += "</div>";
+      }
+      html += "</div>";
+
+      var hamToplam = 0;
+      for (var s = 0; s < sepet.length; s++) {
+        var sm = MODULLER.filter(function (x) { return x.id === sepet[s]; })[0];
+        if (sm) hamToplam += sm.fiyat;
+      }
+      var indirimOran = sepet.length >= 4 ? 0.25 : (sepet.length >= 2 ? 0.15 : 0);
+      var netToplam = Math.round(hamToplam * (1 - indirimOran));
+
+      html += "<div class='sepet-ozet-cubuk'>";
+      html += "<div><strong>Sepet: " + sepet.length + " modül</strong>";
+      if (indirimOran > 0) {
+        html += " <span style='color:#10b981;'>(%" + Math.round(indirimOran * 100) + " Alakart İndirimi!)</span>";
+      } else {
+        html += " <span style='color:#94a3b8;font-size:12px;'>(2+ modülde %15, 4+ modülde %25 indirim)</span>";
+      }
+      html += "<div style='font-size:18px;font-weight:700;color:#38bdf8;margin-top:4px;'>Toplam: " + netToplam + " TL</div></div>";
+      if (sepet.length > 0) {
+        html += "<button type='button' class='modul-ac-btn' id='sepet-onayla-btn'>Kod ile Aktifleştir</button>";
+      }
+      html += "</div>";
+    }
+
+    icerik.innerHTML = html;
+
+    var paketBtnler = icerik.querySelectorAll("[data-paket-al]");
+    for (var pb = 0; pb < paketBtnler.length; pb++) {
+      paketBtnler[pb].onclick = function () {
+        var pid = this.getAttribute("data-paket-al");
+        var pkt = PAKETLER.filter(function (x) { return x.id === pid; })[0];
+        if (!pkt) return;
+        var drm = document.getElementById("aktivasyon-kod-durum");
+        var inp = document.getElementById("aktivasyon-kod-input");
+        if (drm) {
+          drm.style.color = "#38bdf8";
+          drm.textContent = pkt.ad + " (" + pkt.fiyat + " TL/ay) için aktivasyon kodunu yukarıya gir.";
+        }
+        if (inp) inp.focus();
+      };
+    }
+
+    var sepetBtnler = icerik.querySelectorAll("[data-sepet-degis]");
+    for (var sb = 0; sb < sepetBtnler.length; sb++) {
+      sepetBtnler[sb].onclick = function () {
+        var mid = this.getAttribute("data-sepet-degis");
+        var idx = sepet.indexOf(mid);
+        if (idx === -1) sepet.push(mid);
+        else sepet.splice(idx, 1);
+        magazayiCiz();
+      };
+    }
+
+    var onaylaBtn = document.getElementById("sepet-onayla-btn");
+    if (onaylaBtn) {
+      onaylaBtn.onclick = function () {
+        var drm = document.getElementById("aktivasyon-kod-durum");
+        var inp = document.getElementById("aktivasyon-kod-input");
+        if (drm) {
+          drm.style.color = "#38bdf8";
+          drm.textContent = "Seçilen modülleri açmak için aktivasyon kodunu yukarıya gir.";
+        }
+        if (inp) inp.focus();
+      };
+    }
+  }
+
+  document.addEventListener("click", function (e) {
+    if (e.target && e.target.getAttribute("data-modul-ac")) {
+      magazayiAc(e.target.getAttribute("data-modul-ac"));
+    }
+  });
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () {
+      ustButonEkle();
+      modulleriUygula();
+    });
+  } else {
+    ustButonEkle();
+    modulleriUygula();
+  }
+})();        
+// === 44. SADE/DETAYLI GÖRÜNÜM VE CİHAZ BAZLI AI KOTA KÖPRÜSÜ ===
+(function () {
+  var GORUNUM_ANAHTAR = "ekranGorunumModu";
+  var CIHAZ_ANAHTAR = "yasamPanelimCihazId";
+  var DETAYLI_IDLER = [
+    "nabiz-bolumu",
+    "refleks-bolumu",
+    "refleks-alani",
+    "nefes-bolumu",
+    "nefes-egzersizi",
+    "kas-onarim-bolumu",
+    "kilo-simulator-bolumu",
+    "hedef-simulator",
+    "proaktif-koc-kutu",
+    "sesli-gunluk-bolumu",
+    "sesli-gunluk"
+  ];
+
+  function cihazIdGetir() {
+    var id = localStorage.getItem(CIHAZ_ANAHTAR);
+    if (!id) {
+      id = "chz_" + Math.random().toString(36).substring(2, 10) + "_" + Date.now().toString(36);
+      localStorage.setItem(CIHAZ_ANAHTAR, id);
+    }
+    return id;
+  }
+
+  function aiPaketiAktifMi() {
+    try {
+      var moduller = JSON.parse(localStorage.getItem("kullaniciModulleri") || "[]");
+      return moduller.indexOf("ai_komut") !== -1 || moduller.indexOf("proaktif_koc") !== -1 || moduller.indexOf("sesli_gunluk") !== -1;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function gorunumuUygula() {
+    var mod = localStorage.getItem(GORUNUM_ANAHTAR) || "detayli";
+    var sadeMi = mod === "sade";
+
+    for (var i = 0; i < DETAYLI_IDLER.length; i++) {
+      var el = document.getElementById(DETAYLI_IDLER[i]);
+      if (el) {
+        if (sadeMi) el.classList.add("sade-gizli");
+        else el.classList.remove("sade-gizli");
+      }
+    }
+
+    var btn = document.getElementById("gorunum-degis-btn");
+    if (btn) {
+      btn.textContent = sadeMi ? "👁️ Görünüm: Sade" : "👁️ Görünüm: Detaylı";
+      btn.classList.toggle("sade-aktif", sadeMi);
+    }
+  }
+
+  function kotaRozetiniGuncelle(kalanHak) {
+    var rozet = document.getElementById("ai-kota-rozet");
+    if (!rozet) return;
+    if (aiPaketiAktifMi()) {
+      rozet.textContent = "✨ AI: Sınırsız";
+      rozet.classList.add("sinirsiz");
+    } else {
+      var gosterim = typeof kalanHak === "number" ? kalanHak : 3;
+      rozet.textContent = "⚡ Ücretsiz AI: " + gosterim + "/3";
+      rozet.classList.remove("sinirsiz");
+    }
+  }
+
+  function kontrolleriEkle() {
+    var hedef = document.getElementById("paket-ust-serit") || document.querySelector(".durum-cubugu") || document.querySelector("header") || document.body;
+
+    if (!document.getElementById("gorunum-degis-btn")) {
+      var gBtn = document.createElement("button");
+      gBtn.id = "gorunum-degis-btn";
+      gBtn.type = "button";
+      gBtn.className = "gorunum-anahtar-btn";
+      gBtn.onclick = function () {
+        var mevcut = localStorage.getItem(GORUNUM_ANAHTAR) || "detayli";
+        localStorage.setItem(GORUNUM_ANAHTAR, mevcut === "detayli" ? "sade" : "detayli");
+        gorunumuUygula();
+      };
+      hedef.appendChild(gBtn);
+    }
+
+    if (!document.getElementById("ai-kota-rozet")) {
+      var rozet = document.createElement("span");
+      rozet.id = "ai-kota-rozet";
+      rozet.className = "ai-kota-rozet";
+      hedef.appendChild(rozet);
+    }
+
+    gorunumuUygula();
+    kotaRozetiniGuncelle();
+    window.addEventListener("modullerGuncellendi", function () { kotaRozetiniGuncelle(); });
+    window.addEventListener("storage", function () { kotaRozetiniGuncelle(); });
+  }
+
+  // /api/ai isteklerine otomatik cihaz kimliği ve paket bilgisi ekle
+  var orijinalFetch = window.fetch;
+  window.fetch = function (url, ayarlar) {
+    var urlStr = typeof url === "string" ? url : (url && url.url ? url.url : "");
+    if (urlStr.indexOf("/api/ai") !== -1) {
+      ayarlar = ayarlar || {};
+      ayarlar.headers = ayarlar.headers || {};
+      ayarlar.headers["x-cihaz-id"] = cihazIdGetir();
+      ayarlar.headers["x-ai-paket-aktif"] = aiPaketiAktifMi() ? "evet" : "hayir";
+
+      return orijinalFetch.call(window, url, ayarlar).then(function (yanit) {
+        if (yanit.status === 429) {
+          kotaRozetiniGuncelle(0);
+          alert("Günlük 3 ücretsiz AI hakkın doldu. Sınırsız kullanım için AI Kişisel Koç Paketi'ni açabilirsin.");
+          var magazaBtn = document.getElementById("magaza-ac-btn");
+          if (magazaBtn) magazaBtn.click();
+        } else {
+          var kalan = yanit.headers.get("x-kalan-ai-hak");
+          if (kalan !== null) kotaRozetiniGuncelle(parseInt(kalan, 10));
+        }
+        return yanit;
+      });
+    }
+    return orijinalFetch.call(window, url, ayarlar);
+  };
+
+  window.addEventListener("storage", function () {
+    kotaRozetiniGuncelle();
+  });
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", kontrolleriEkle);
+  } else {
+    kontrolleriEkle();
+  }
+})();
+// === 45. İLK GİRİŞ HEDEF SİHİRBAZI ===
+(function () {
+  var HEDEF_ANAHTAR = "kullaniciHedefProfili";
+  var secilenHedef = "kas_gelistirme";
+  var secilenYasam = "ogrenci";
+
+  var HEDEFLER = {
+    kilo_verme: { ad: "Kilo Verme & Form", paket: "Sporcu Bilimi + AI Koç", gorunum: "detayli" },
+    kas_gelistirme: { ad: "Kas Yapma & Performans", paket: "Sporcu Bilimi Paketi", gorunum: "detayli" },
+    odak_stres: { ad: "Stres Azaltma & Odak", paket: "Vücut & Sensör Paketi", gorunum: "sade" }
+  };
+
+  var YASAMLAR = {
+    ogrenci: "Üniversite / Yurt",
+    masabasi: "Masa Başı / Çalışan",
+    sporcu: "Düzenli Sporcu"
+  };
+
+  function profiliGetir() {
+    try {
+      var k = localStorage.getItem(HEDEF_ANAHTAR);
+      return k ? JSON.parse(k) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function hedefButonGuncelle() {
+    var btn = document.getElementById("hedef-sihirbaz-btn");
+    if (!btn) return;
+    var p = profiliGetir();
+    if (p && HEDEFLER[p.hedef]) {
+      btn.textContent = "🎯 Hedef: " + HEDEFLER[p.hedef].ad;
+    } else {
+      btn.textContent = "🎯 Hedefini Seç";
+    }
+  }
+
+  function sihirbazModalOlustur() {
+    if (document.getElementById("hedef-sihirbaz-modal")) return;
+    var modal = document.createElement("div");
+    modal.id = "hedef-sihirbaz-modal";
+    modal.className = "magaza-modal-arka";
+    modal.innerHTML =
+      "<div class='magaza-modal-kutu' style='max-width:650px;'>" +
+        "<div class='magaza-ust'>" +
+          "<h2>🎯 Sana Uygun Paneli Hazırlayalım</h2>" +
+          "<button type='button' class='magaza-kapat' id='sihirbaz-kapat-btn'>Kapat ✕</button>" +
+        "</div>" +
+        "<p style='font-size:13px;color:#94a3b8;margin-top:0;'>2 kısa soruyla arayüzü sadeleştirip sana en uygun özellikleri öne çıkaralım.</p>" +
+        "<div><strong>1. Ana hedefin nedir?</strong></div>" +
+        "<div class='sihirbaz-secenek-grup' id='sihirbaz-hedef-grup'>" +
+          "<button type='button' class='sihirbaz-secenek' data-hedef='kilo_verme'><strong>🔥 Kilo Vermek</strong><span>Kalori dengesi ve 12 haftalık hedef takibi</span></button>" +
+          "<button type='button' class='sihirbaz-secenek' data-hedef='kas_gelistirme'><strong>💪 Kas & Performans</strong><span>Kas onarım haritası ve protein odağı</span></button>" +
+          "<button type='button' class='sihirbaz-secenek' data-hedef='odak_stres'><strong>🧘 Stres & Odak</strong><span>Nabız, nefes koçu ve sade günlük takip</span></button>" +
+        "</div>" +
+        "<div><strong>2. Günlük yaşam tarzın?</strong></div>" +
+        "<div class='sihirbaz-secenek-grup' id='sihirbaz-yasam-grup'>" +
+          "<button type='button' class='sihirbaz-secenek' data-yasam='ogrenci'><strong>🎓 Üniversite / Yurt</strong><span>Hızlı ve pratik günlük çözümler</span></button>" +
+          "<button type='button' class='sihirbaz-secenek' data-yasam='masabasi'><strong>💻 Masa Başı</strong><span>Adım, su ve stres dengesi</span></button>" +
+          "<button type='button' class='sihirbaz-secenek' data-yasam='sporcu'><strong>🏋️ Aktif Sporcu</strong><span>Detaylı biyolojik takip</span></button>" +
+        "</div>" +
+        "<div id='sihirbaz-oneri-alan' class='sihirbaz-sonuc-kutu'></div>" +
+        "<div style='display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap;'>" +
+          "<button type='button' class='demo-mini-btn' id='sihirbaz-ucretsiz-btn' style='padding:10px 14px;'>Sadece Kaydet & Uygula</button>" +
+          "<button type='button' class='modul-ac-btn' id='sihirbaz-magaza-btn'>Kaydet & Önerilen Paketi Gör</button>" +
+        "</div>" +
+      "</div>";
+
+    document.body.appendChild(modal);
+
+    document.getElementById("sihirbaz-kapat-btn").onclick = function () {
+      modal.classList.remove("acik");
+    };
+
+    var hBtnler = modal.querySelectorAll("[data-hedef]");
+    for (var i = 0; i < hBtnler.length; i++) {
+      hBtnler[i].onclick = function () {
+        secilenHedef = this.getAttribute("data-hedef");
+        sihirbazSecimGuncelle();
+      };
+    }
+
+    var yBtnler = modal.querySelectorAll("[data-yasam]");
+    for (var j = 0; j < yBtnler.length; j++) {
+      yBtnler[j].onclick = function () {
+        secilenYasam = this.getAttribute("data-yasam");
+        sihirbazSecimGuncelle();
+      };
+    }
+
+    document.getElementById("sihirbaz-ucretsiz-btn").onclick = function () {
+      profiliKaydetVeUygula(false);
+    };
+    document.getElementById("sihirbaz-magaza-btn").onclick = function () {
+      profiliKaydetVeUygula(true);
+    };
+  }
+
+  function sihirbazSecimGuncelle() {
+    var modal = document.getElementById("hedef-sihirbaz-modal");
+    if (!modal) return;
+
+    var hBtnler = modal.querySelectorAll("[data-hedef]");
+    for (var i = 0; i < hBtnler.length; i++) {
+      hBtnler[i].classList.toggle("secili", hBtnler[i].getAttribute("data-hedef") === secilenHedef);
+    }
+
+    var yBtnler = modal.querySelectorAll("[data-yasam]");
+    for (var j = 0; j < yBtnler.length; j++) {
+      yBtnler[j].classList.toggle("secili", yBtnler[j].getAttribute("data-yasam") === secilenYasam);
+    }
+
+    var hBilgi = HEDEFLER[secilenHedef];
+    var oneriAlan = document.getElementById("sihirbaz-oneri-alan");
+    if (oneriAlan && hBilgi) {
+      var gorunumMetin = hBilgi.gorunum === "sade" ? "Sade Görünüm" : "Detaylı Görünüm";
+      oneriAlan.innerHTML =
+        "<strong>Sana Özel Öneri (" + YASAMLAR[secilenYasam] + "):</strong><br>" +
+        "• Başlangıç Ekranı: <strong>" + gorunumMetin + "</strong><br>" +
+        "• En Uygun Paket: <strong>" + hBilgi.paket + "</strong>";
+    }
+  }
+
+  function profiliKaydetVeUygula(magazayiAc) {
+    var hBilgi = HEDEFLER[secilenHedef] || HEDEFLER.kas_gelistirme;
+    localStorage.setItem(HEDEF_ANAHTAR, JSON.stringify({ hedef: secilenHedef, yasam: secilenYasam }));
+    localStorage.setItem("ekranGorunumModu", hBilgi.gorunum);
+
+    var gorunumBtn = document.getElementById("gorunum-degis-btn");
+    if (gorunumBtn) {
+      var mevcut = gorunumBtn.textContent.indexOf("Sade") !== -1 ? "sade" : "detayli";
+      if (mevcut !== hBilgi.gorunum) gorunumBtn.click();
+    }
+
+    hedefButonGuncelle();
+    document.getElementById("hedef-sihirbaz-modal").classList.remove("acik");
+
+    if (magazayiAc) {
+      var mBtn = document.getElementById("magaza-ac-btn");
+      if (mBtn) mBtn.click();
+    }
+  }
+
+  function sihirbaziAc() {
+    sihirbazModalOlustur();
+    var p = profiliGetir();
+    if (p) {
+      secilenHedef = p.hedef || "kas_gelistirme";
+      secilenYasam = p.yasam || "ogrenci";
+    }
+    sihirbazSecimGuncelle();
+    document.getElementById("hedef-sihirbaz-modal").classList.add("acik");
+  }
+
+  function baslat() {
+    var serit = document.getElementById("paket-ust-serit") || document.querySelector(".durum-cubugu") || document.body;
+    if (!document.getElementById("hedef-sihirbaz-btn")) {
+      var btn = document.createElement("button");
+      btn.id = "hedef-sihirbaz-btn";
+      btn.type = "button";
+      btn.className = "hedef-tetik-btn";
+      btn.onclick = sihirbaziAc;
+      serit.appendChild(btn);
+    }
+    hedefButonGuncelle();
+
+    if (!profiliGetir()) {
+      setTimeout(sihirbaziAc, 500);
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { setTimeout(baslat, 100); });
+  } else {
+    setTimeout(baslat, 100);
+  }
+})();
+// === 47. ÇOKLU KULLANICI GİRİŞ / KAYIT VE HESAP SENKRONİZASYONU ===
+(function () {
+  var AKTIF_KUL_ANAHTAR = "aktifKullanici";
+  var kayitModu = false;
+
+  function aktifKullaniciGetir() {
+    try {
+      var k = localStorage.getItem(AKTIF_KUL_ANAHTAR);
+      return k ? JSON.parse(k) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function hesapButonGuncelle() {
+    var btn = document.getElementById("hesap-ac-btn");
+    if (!btn) return;
+    var k = aktifKullaniciGetir();
+    btn.textContent = k ? ("👤 " + k.ad + " (Çıkış)") : "👤 Giriş / Kayıt";
+  }
+
+  function hesabaKaydet() {
+    var k = aktifKullaniciGetir();
+    if (!k || !k.id) return;
+    var moduller = [];
+    try { moduller = JSON.parse(localStorage.getItem("kullaniciModulleri") || "[]"); } catch (e) {}
+    var veriler = {
+      gunlukSu: localStorage.getItem("gunlukSu") || "0",
+      gunlukMakrolar: localStorage.getItem("gunlukMakrolar") || "{}",
+      kullaniciHedefProfili: localStorage.getItem("kullaniciHedefProfili") || "",
+      tutarlilikVerisi: localStorage.getItem("tutarlilikVerisi") || "",
+      yorgunlukSensorKayitlari: localStorage.getItem("yorgunlukSensorKayitlari") || ""
+    };
+    fetch("/api/kullanici-kaydet", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kullaniciId: k.id, moduller: moduller, veriler: veriler })
+    }).catch(function () {});
+  }
+
+  function hesapModalOlustur() {
+    if (document.getElementById("hesap-modal-arka")) return;
+    var modal = document.createElement("div");
+    modal.id = "hesap-modal-arka";
+    modal.className = "magaza-modal-arka";
+    modal.innerHTML =
+      "<div class='magaza-modal-kutu' style='max-width:420px;'>" +
+        "<div class='magaza-ust'>" +
+          "<h2 id='hesap-modal-baslik'>👤 Hesaba Giriş Yap</h2>" +
+          "<button type='button' class='magaza-kapat' id='hesap-kapat-btn'>✕</button>" +
+        "</div>" +
+        "<div style='display:flex;flex-direction:column;gap:10px;'>" +
+          "<input type='text' id='hesap-ad-input' class='mini-alan' placeholder='Adın (ör: Arda)' style='display:none;padding:10px;border-radius:8px;background:#1e293b;color:#fff;border:1px solid #475569;'>" +
+          "<input type='email' id='hesap-eposta-input' placeholder='E-posta adresin' style='padding:10px;border-radius:8px;background:#1e293b;color:#fff;border:1px solid #475569;'>" +
+          "<input type='password' id='hesap-sifre-input' placeholder='Şifren (en az 4 karakter)' style='padding:10px;border-radius:8px;background:#1e293b;color:#fff;border:1px solid #475569;'>" +
+          "<div id='hesap-hata-yazi' style='color:#f87171;font-size:13px;min-height:18px;'></div>" +
+          "<button type='button' class='modul-ac-btn' id='hesap-gonder-btn' style='padding:11px;'>Giriş Yap</button>" +
+          "<button type='button' class='demo-mini-btn' id='hesap-mod-degis-btn' style='padding:9px;'>Hesabın yok mu? Kayıt Ol</button>" +
+        "</div>" +
+      "</div>";
+    document.body.appendChild(modal);
+
+    document.getElementById("hesap-kapat-btn").onclick = function () {
+      modal.classList.remove("acik");
+    };
+
+    document.getElementById("hesap-mod-degis-btn").onclick = function () {
+      kayitModu = !kayitModu;
+      document.getElementById("hesap-modal-baslik").textContent = kayitModu ? "👤 Yeni Hesap Oluştur" : "👤 Hesaba Giriş Yap";
+      document.getElementById("hesap-ad-input").style.display = kayitModu ? "block" : "none";
+      document.getElementById("hesap-gonder-btn").textContent = kayitModu ? "Kayıt Ol" : "Giriş Yap";
+      this.textContent = kayitModu ? "Zaten hesabın var mı? Giriş Yap" : "Hesabın yok mu? Kayıt Ol";
+      document.getElementById("hesap-hata-yazi").textContent = "";
+    };
+
+    document.getElementById("hesap-gonder-btn").onclick = function () {
+      var ad = document.getElementById("hesap-ad-input").value.trim();
+      var eposta = document.getElementById("hesap-eposta-input").value.trim();
+      var sifre = document.getElementById("hesap-sifre-input").value;
+      var hataKutu = document.getElementById("hesap-hata-yazi");
+      var url = kayitModu ? "/api/kayit" : "/api/giris";
+
+      fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ad: ad, eposta: eposta, sifre: sifre })
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (veri) {
+          if (!veri.basarili) {
+            hataKutu.textContent = veri.hata || "İşlem başarısız.";
+            return;
+          }
+          localStorage.setItem(AKTIF_KUL_ANAHTAR, JSON.stringify(veri.kullanici));
+          localStorage.setItem("kullaniciModulleri", JSON.stringify(veri.moduller || []));
+          if (veri.veriler && veri.veriler.gunlukSu) localStorage.setItem("gunlukSu", veri.veriler.gunlukSu);
+          if (veri.veriler && veri.veriler.gunlukMakrolar) localStorage.setItem("gunlukMakrolar", veri.veriler.gunlukMakrolar);
+          if (veri.veriler && veri.veriler.kullaniciHedefProfili) localStorage.setItem("kullaniciHedefProfili", veri.veriler.kullaniciHedefProfili);
+          if (veri.veriler && veri.veriler.tutarlilikVerisi) localStorage.setItem("tutarlilikVerisi", veri.veriler.tutarlilikVerisi);
+          if (veri.veriler && veri.veriler.yorgunlukSensorKayitlari) localStorage.setItem("yorgunlukSensorKayitlari", veri.veriler.yorgunlukSensorKayitlari);
+          modal.classList.remove("acik");
+          location.reload();
+        })
+        .catch(function () {
+          hataKutu.textContent = "Sunucuya bağlanılamadı (localhost:3000 açık mı?).";
+        });
+    };
+  }
+
+  function baslat() {
+    var serit = document.getElementById("paket-ust-serit") || document.querySelector(".durum-cubugu") || document.body;
+    if (!document.getElementById("hesap-ac-btn")) {
+      var btn = document.createElement("button");
+      btn.id = "hesap-ac-btn";
+      btn.type = "button";
+      btn.className = "hedef-tetik-btn";
+      btn.style.borderColor = "#8b5cf6";
+      btn.style.color = "#c4b5fd";
+      btn.onclick = function () {
+        var k = aktifKullaniciGetir();
+        if (k) {
+          hesabaKaydet();
+          localStorage.removeItem(AKTIF_KUL_ANAHTAR);
+          location.reload();
+        } else {
+          hesapModalOlustur();
+          document.getElementById("hesap-modal-arka").classList.add("acik");
+        }
+      };
+      serit.appendChild(btn);
+    }
+    hesapButonGuncelle();
+    setInterval(hesabaKaydet, 20000);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { setTimeout(baslat, 120); });
+  } else {
+    setTimeout(baslat, 120);
+  }
+})();
+// === 48. SOL ÜST BAŞ HARF AVATARI & PROFİL AYARLARI ===
+(function () {
+  function aktifKul() {
+    try {
+      var k = localStorage.getItem("aktifKullanici");
+      return k ? JSON.parse(k) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function avatarGuncelle() {
+    var btn = document.getElementById("profil-avatar-btn");
+    if (!btn) return;
+    var k = aktifKul();
+    if (k && k.ad) {
+      btn.textContent = k.ad.trim().charAt(0).toUpperCase();
+      btn.title = k.ad + " — Hesap Ayarları";
+    } else {
+      btn.textContent = "👤";
+      btn.title = "Giriş Yap / Hesap Oluştur";
+    }
+  }
+
+  function profilModalOlustur() {
+    if (document.getElementById("profil-modal-arka")) return;
+    var modal = document.createElement("div");
+    modal.id = "profil-modal-arka";
+    modal.className = "magaza-modal-arka";
+    modal.innerHTML =
+      "<div class='magaza-modal-kutu' style='max-width:440px;'>" +
+        "<div class='magaza-ust'>" +
+          "<h2>⚙️ Hesap Bilgilerim</h2>" +
+          "<button type='button' class='magaza-kapat' id='profil-kapat-btn'>✕</button>" +
+        "</div>" +
+        "<div id='profil-ozet-bilgi' style='background:#1e293b;padding:10px 12px;border-radius:10px;font-size:13px;color:#cbd5e1;margin-bottom:14px;'></div>" +
+        "<div style='display:flex;flex-direction:column;gap:10px;'>" +
+          "<div><label class='profil-form-etiket'>Ad Soyad</label><input type='text' id='prof-ad' class='mini-alan'></div>" +
+          "<div><label class='profil-form-etiket'>E-posta Adresi</label><input type='email' id='prof-eposta' class='mini-alan'></div>" +
+          "<div><label class='profil-form-etiket'>Telefon Numarası</label><input type='tel' id='prof-tel' class='mini-alan' placeholder='05XX XXX XX XX'></div>" +
+          "<div><label class='profil-form-etiket'>Yeni Şifre (değiştirmek istemiyorsan boş bırak)</label><input type='password' id='prof-sifre' class='mini-alan' placeholder='En az 4 karakter'></div>" +
+          "<div id='prof-durum-yazi' style='font-size:13px;min-height:18px;'></div>" +
+          "<button type='button' class='modul-ac-btn' id='prof-kaydet-btn' style='padding:11px;'>💾 Değişiklikleri Kaydet</button>" +
+          "<button type='button' class='demo-mini-btn' id='prof-cikis-btn' style='padding:10px;background:#7f1d1d;color:#fecaca;'>🚪 Hesaptan Çıkış Yap</button>" +
+        "</div>" +
+      "</div>";
+    document.body.appendChild(modal);
+
+    document.getElementById("profil-kapat-btn").onclick = function () {
+      modal.classList.remove("acik");
+    };
+    modal.onclick = function (e) {
+      if (e.target === modal) modal.classList.remove("acik");
+    };
+
+    document.getElementById("prof-kaydet-btn").onclick = function () {
+      var k = aktifKul();
+      if (!k || !k.id) return;
+      var durum = document.getElementById("prof-durum-yazi");
+      fetch("/api/profil-guncelle", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kullaniciId: k.id,
+          ad: document.getElementById("prof-ad").value,
+          eposta: document.getElementById("prof-eposta").value,
+          telefon: document.getElementById("prof-tel").value,
+          yeniSifre: document.getElementById("prof-sifre").value
+        })
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (veri) {
+          if (!veri.basarili) {
+            durum.style.color = "#f87171";
+            durum.textContent = veri.hata || "Güncellenemedi.";
+            return;
+          }
+          localStorage.setItem("aktifKullanici", JSON.stringify(veri.kullanici));
+          avatarGuncelle();
+          var hBtn = document.getElementById("hesap-ac-btn");
+          if (hBtn) hBtn.textContent = "👤 " + veri.kullanici.ad + " (Çıkış)";
+          document.getElementById("prof-sifre").value = "";
+          durum.style.color = "#34d399";
+          durum.textContent = "✓ Hesap bilgilerin güncellendi.";
+        })
+        .catch(function () {
+          durum.style.color = "#f87171";
+          durum.textContent = "Sunucuya bağlanılamadı.";
+        });
+    };
+
+    document.getElementById("prof-cikis-btn").onclick = function () {
+      localStorage.removeItem("aktifKullanici");
+      location.reload();
+    };
+  }
+
+  function profiliAc() {
+    var k = aktifKul();
+    if (!k) {
+      var girisBtn = document.getElementById("hesap-ac-btn");
+      if (girisBtn) girisBtn.click();
+      return;
+    }
+    profilModalOlustur();
+    var modSayi = 0;
+    try { modSayi = JSON.parse(localStorage.getItem("kullaniciModulleri") || "[]").length; } catch (e) {}
+    document.getElementById("profil-ozet-bilgi").innerHTML =
+      "<strong>Aktif Paket/Modül:</strong> " + modSayi + " modül açık";
+    document.getElementById("prof-ad").value = k.ad || "";
+    document.getElementById("prof-eposta").value = k.eposta || "";
+    document.getElementById("prof-tel").value = k.telefon || "";
+    document.getElementById("prof-sifre").value = "";
+    document.getElementById("prof-durum-yazi").textContent = "";
+
+    fetch("/api/profil/" + k.id)
+      .then(function (r) { return r.json(); })
+      .then(function (v) {
+        if (v && v.basarili && v.kullanici) {
+          document.getElementById("prof-ad").value = v.kullanici.ad || "";
+          document.getElementById("prof-eposta").value = v.kullanici.eposta || "";
+          document.getElementById("prof-tel").value = v.kullanici.telefon || "";
+        }
+      })
+      .catch(function () {});
+
+    document.getElementById("profil-modal-arka").classList.add("acik");
+  }
+
+  function baslat() {
+    var serit = document.getElementById("paket-ust-serit") || document.querySelector(".durum-cubugu") || document.body;
+    if (!document.getElementById("profil-avatar-btn")) {
+      var btn = document.createElement("button");
+      btn.id = "profil-avatar-btn";
+      btn.type = "button";
+      btn.className = "profil-avatar-btn";
+      btn.onclick = profiliAc;
+      serit.insertBefore(btn, serit.firstChild);
+    }
+    avatarGuncelle();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { setTimeout(baslat, 160); });
+  } else {
+    setTimeout(baslat, 160);
+  }
+})();
+// === 48B. SOL EN ÜST AVATAR & ZENGİN PROFİL PENCERESİ ===
+(function () {
+  var MODUL_ADLARI = {
+    nabiz: "Nabız Ölçümü",
+    refleks: "Refleks Testi",
+    nefes: "4-7-8 Nefes",
+    kas_haritasi: "Kas Haritası",
+    simulasyon: "Kilo Simülatörü",
+    yorgunluk_sensoru: "Yorgunluk & CNS Sensörü",
+    ai_komut: "AI Komut",
+    proaktif_koc: "Proaktif AI Koç",
+    sesli_gunluk: "Sesli Günlük",
+    vucut_radari: "Vücut Uyarı Radarı",
+    arkadas_serisi: "Arkadaş Serileri"
+  };
+
+  function avatarSolUsteTasi() {
+    var btn = document.getElementById("profil-avatar-btn");
+    if (!btn) return;
+    btn.classList.add("sol-ust-sabit");
+    if (btn.parentNode !== document.body) {
+      document.body.appendChild(btn);
+    }
+    btn.onclick = zenginProfiliAc;
+  }
+
+  function zenginProfiliAc() {
+    var k = null;
+    try { k = JSON.parse(localStorage.getItem("aktifKullanici") || "null"); } catch (e) {}
+    if (!k) {
+      var gBtn = document.getElementById("hesap-ac-btn");
+      if (gBtn) gBtn.click();
+      return;
+    }
+
+    var eski = document.getElementById("profil-modal-arka");
+    if (eski) eski.remove();
+
+    var moduller = [];
+    try { moduller = JSON.parse(localStorage.getItem("kullaniciModulleri") || "[]"); } catch (e) {}
+    var hedefBilgi = null;
+    try { hedefBilgi = JSON.parse(localStorage.getItem("kullaniciHedefProfili") || "null"); } catch (e) {}
+    var fizik = {};
+    try { fizik = JSON.parse(localStorage.getItem("kullaniciFizikBilgi") || "{}"); } catch (e) {}
+
+    var etiketHtml = "";
+    if (moduller.length === 0) {
+      etiketHtml = "<span style='font-size:12px;color:#94a3b8;'>Şu an yalnızca Ücretsiz Temel Paket aktif.</span>";
+    } else {
+      for (var i = 0; i < moduller.length; i++) {
+        var mAd = MODUL_ADLARI[moduller[i]] || moduller[i];
+        etiketHtml += "<span class='profil-modul-rozet'>✓ " + mAd + "</span>";
+      }
+    }
+
+    var harf = (k.ad || "U").trim().charAt(0).toUpperCase();
+    var modal = document.createElement("div");
+    modal.id = "profil-modal-arka";
+    modal.className = "magaza-modal-arka acik";
+    modal.innerHTML =
+      "<div class='magaza-modal-kutu' style='max-width:480px;'>" +
+        "<div class='magaza-ust'>" +
+          "<h2>⚙️ Hesap ve Profilim</h2>" +
+          "<button type='button' class='magaza-kapat' id='zprof-kapat'>✕</button>" +
+        "</div>" +
+        "<div class='profil-ust-kart'>" +
+          "<div class='profil-buyuk-avatar'>" + harf + "</div>" +
+          "<div>" +
+            "<div style='font-size:16px;font-weight:700;color:#fff;'>" + (k.ad || "") + "</div>" +
+            "<div style='font-size:13px;color:#94a3b8;'>" + (k.eposta || "") + "</div>" +
+            (hedefBilgi ? "<div style='font-size:12px;color:#38bdf8;margin-top:4px;'>🎯 Hedef kayıtlı (" + hedefBilgi.yasam + ")</div>" : "") +
+          "</div>" +
+        "</div>" +
+        "<div style='background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px;margin-bottom:14px;'>" +
+          "<div style='display:flex;justify-content:space-between;align-items:center;'>" +
+            "<strong style='font-size:13px;'>Aktif Modüller (" + moduller.length + "/11)</strong>" +
+            "<button type='button' class='demo-mini-btn' id='zprof-magaza-git'>Paketleri Yönet</button>" +
+          "</div>" +
+          "<div class='profil-etiket-liste'>" + etiketHtml + "</div>" +
+        "</div>" +
+        "<div style='display:flex;flex-direction:column;gap:10px;'>" +
+          "<div class='profil-iki-sutun'>" +
+            "<div><label class='profil-form-etiket'>Ad Soyad</label><input type='text' id='zprof-ad' class='profil-koyu-alan' value='" + (k.ad || "") + "'></div>" +
+            "<div><label class='profil-form-etiket'>Telefon</label><input type='tel' id='zprof-tel' class='profil-koyu-alan' placeholder='05XX XXX XX XX' value='" + (k.telefon || "") + "'></div>" +
+          "</div>" +
+          "<div><label class='profil-form-etiket'>E-posta Adresi</label><input type='email' id='zprof-eposta' class='profil-koyu-alan' value='" + (k.eposta || "") + "'></div>" +
+          "<div class='profil-iki-sutun'>" +
+            "<div><label class='profil-form-etiket'>Boy (cm)</label><input type='number' id='zprof-boy' class='profil-koyu-alan' placeholder='178' value='" + (fizik.boy || "") + "'></div>" +
+            "<div><label class='profil-form-etiket'>Kilo (kg)</label><input type='number' id='zprof-kilo' class='profil-koyu-alan' placeholder='74' value='" + (fizik.kilo || "") + "'></div>" +
+          "</div>" +
+          "<div><label class='profil-form-etiket'>Yeni Şifre (isteğe bağlı)</label><input type='password' id='zprof-sifre' class='profil-koyu-alan' placeholder='Değiştirmek istemiyorsan boş bırak'></div>" +
+          "<div id='zprof-durum' style='font-size:13px;min-height:18px;'></div>" +
+          "<button type='button' class='modul-ac-btn' id='zprof-kaydet' style='padding:11px;'>💾 Tüm Bilgileri Kaydet</button>" +
+          "<button type='button' class='demo-mini-btn' id='zprof-cikis' style='padding:10px;background:#7f1d1d;color:#fecaca;'>🚪 Hesaptan Çıkış Yap</button>" +
+        "</div>" +
+      "</div>";
+
+    document.body.appendChild(modal);
+
+    document.getElementById("zprof-kapat").onclick = function () { modal.remove(); };
+    modal.onclick = function (e) { if (e.target === modal) modal.remove(); };
+    document.getElementById("zprof-magaza-git").onclick = function () {
+      modal.remove();
+      var m = document.getElementById("magaza-ac-btn");
+      if (m) m.click();
+    };
+    document.getElementById("zprof-cikis").onclick = function () {
+      localStorage.removeItem("aktifKullanici");
+      location.reload();
+    };
+
+    fetch("/api/profil/" + k.id)
+      .then(function (r) { return r.json(); })
+      .then(function (v) {
+        if (v && v.basarili && v.kullanici) {
+          document.getElementById("zprof-ad").value = v.kullanici.ad || "";
+          document.getElementById("zprof-eposta").value = v.kullanici.eposta || "";
+          document.getElementById("zprof-tel").value = v.kullanici.telefon || "";
+        }
+      })
+      .catch(function () {});
+
+    document.getElementById("zprof-kaydet").onclick = function () {
+      var durum = document.getElementById("zprof-durum");
+      localStorage.setItem("kullaniciFizikBilgi", JSON.stringify({
+        boy: document.getElementById("zprof-boy").value.trim(),
+        kilo: document.getElementById("zprof-kilo").value.trim()
+      }));
+
+      fetch("/api/profil-guncelle", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kullaniciId: k.id,
+          ad: document.getElementById("zprof-ad").value,
+          eposta: document.getElementById("zprof-eposta").value,
+          telefon: document.getElementById("zprof-tel").value,
+          yeniSifre: document.getElementById("zprof-sifre").value
+        })
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (veri) {
+          if (!veri.basarili) {
+            durum.style.color = "#f87171";
+            durum.textContent = veri.hata || "Güncellenemedi.";
+            return;
+          }
+          localStorage.setItem("aktifKullanici", JSON.stringify(veri.kullanici));
+          var av = document.getElementById("profil-avatar-btn");
+          if (av && veri.kullanici.ad) av.textContent = veri.kullanici.ad.trim().charAt(0).toUpperCase();
+          var hBtn = document.getElementById("hesap-ac-btn");
+          if (hBtn) hBtn.textContent = "👤 " + veri.kullanici.ad + " (Çıkış)";
+          document.getElementById("zprof-sifre").value = "";
+          durum.style.color = "#34d399";
+          durum.textContent = "✓ Profil ve fiziksel bilgilerin kaydedildi.";
+        })
+        .catch(function () {
+          durum.style.color = "#f87171";
+          durum.textContent = "Sunucuya bağlanılamadı.";
+        });
+    };
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { setTimeout(avatarSolUsteTasi, 250); });
+  } else {
+    setTimeout(avatarSolUsteTasi, 250);
+  }
+})();
+// === 49. MOBİL ALT MENÜ & PWA TELEFONA KURULUM ALTYAPISI ===
+(function () {
+  var kurulumOlayi = null;
+
+  function sekmeButonunaTikla(arananMetin) {
+    var butonlar = document.querySelectorAll("button");
+    for (var i = 0; i < butonlar.length; i++) {
+      var metin = (butonlar[i].textContent || "").trim();
+      if (metin.indexOf(arananMetin) !== -1 && !butonlar[i].classList.contains("mobil-alt-btn")) {
+        butonlar[i].click();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+    }
+  }
+
+  function mobilAltMenuKur() {
+    if (document.getElementById("mobil-alt-menu")) return;
+    var menu = document.createElement("nav");
+    menu.id = "mobil-alt-menu";
+    menu.className = "mobil-alt-menu";
+    menu.innerHTML =
+      "<button type='button' class='mobil-alt-btn aktif' data-mobil-git='Bugün'><span class='ikon'>🏠</span><span>Bugün</span></button>" +
+      "<button type='button' class='mobil-alt-btn' data-mobil-git='Antrenman'><span class='ikon'>💪</span><span>Spor</span></button>" +
+      "<button type='button' class='mobil-alt-btn' data-mobil-git='Sensör'><span class='ikon'>🧪</span><span>Sensör/AI</span></button>" +
+      "<button type='button' class='mobil-alt-btn' data-mobil-git='MAGAZA'><span class='ikon'>🛒</span><span>Mağaza</span></button>" +
+      "<button type='button' class='mobil-alt-btn' data-mobil-git='PROFIL'><span class='ikon'>👤</span><span>Profil</span></button>";
+    document.body.appendChild(menu);
+
+    var tuslar = menu.querySelectorAll(".mobil-alt-btn");
+    for (var i = 0; i < tuslar.length; i++) {
+      tuslar[i].onclick = function () {
+        for (var j = 0; j < tuslar.length; j++) tuslar[j].classList.remove("aktif");
+        this.classList.add("aktif");
+
+        var hedef = this.getAttribute("data-mobil-git");
+        if (hedef === "MAGAZA") {
+          var m = document.getElementById("magaza-ac-btn");
+          if (m) m.click();
+        } else if (hedef === "PROFIL") {
+          var p = document.getElementById("profil-avatar-btn");
+          if (p) p.click();
+        } else {
+          sekmeButonunaTikla(hedef);
+        }
+      };
+    }
+  }
+
+  function pwaBannerKur() {
+    if (document.getElementById("pwa-kur-banner")) return;
+    var banner = document.createElement("div");
+    banner.id = "pwa-kur-banner";
+    banner.className = "pwa-kur-banner";
+    banner.innerHTML =
+      "<div style='font-size:13px;'><strong>📲 Yaşam Panelim</strong><br><span style='color:#94a3b8;font-size:12px;'>Telefonuna uygulama olarak kur.</span></div>" +
+      "<div style='display:flex;gap:6px;flex-shrink:0;'>" +
+        "<button type='button' class='modul-ac-btn' id='pwa-yukle-btn'>Yükle</button>" +
+        "<button type='button' class='magaza-kapat' id='pwa-kapat-btn'>✕</button>" +
+      "</div>";
+    document.body.appendChild(banner);
+
+    document.getElementById("pwa-kapat-btn").onclick = function () {
+      banner.classList.remove("goster");
+    };
+
+    document.getElementById("pwa-yukle-btn").onclick = function () {
+      if (kurulumOlayi) {
+        kurulumOlayi.prompt();
+        kurulumOlayi.userChoice.then(function () {
+          kurulumOlayi = null;
+          banner.classList.remove("goster");
+        });
+      } else {
+        alert("iPhone (Safari) kullanıyorsan alttaki Paylaş simgesine basıp 'Ana Ekrana Ekle'yi seçebilirsin.");
+      }
+    };
+
+    window.addEventListener("beforeinstallprompt", function (e) {
+      e.preventDefault();
+      kurulumOlayi = e;
+      banner.classList.add("goster");
+    });
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("service-worker.js").catch(function () {});
+    }
+  }
+
+  function baslat() {
+    mobilAltMenuKur();
+    pwaBannerKur();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", baslat);
+  } else {
+    baslat();
+  }
+})();
+// === 50. MOBİL AÇILIŞTA 'BUGÜN' SEKMESİ & GÜNLER AKORDİYON ===
+(function () {
+  var GUNLER = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
+
+  function mobilDuzenle() {
+    if (window.innerWidth > 768) return;
+
+    // 1. Üstteki ikinci sekme satırını gizle (altta mobil menü var)
+    var butonlar = document.querySelectorAll("button");
+    var bugunBtn = null;
+    for (var i = 0; i < butonlar.length; i++) {
+      var metin = (butonlar[i].textContent || "").trim();
+      if (metin === "Bugün" && !butonlar[i].classList.contains("mobil-alt-btn")) {
+        bugunBtn = butonlar[i];
+      }
+      if (metin === "Antrenman & Analiz" && butonlar[i].parentElement) {
+        butonlar[i].parentElement.classList.add("mobil-gizli-ust-sekme");
+      }
+    }
+
+    // 2. Mobilde açılışta otomatik 'Bugün' sekmesine geç
+    if (bugunBtn) {
+      bugunBtn.click();
+    }
+
+    // 3. Haftalık programda sadece bugünün gününü açık bırak, diğerlerini katla
+    var bugunAdi = GUNLER[new Date().getDay()];
+    var tumBasliklar = document.querySelectorAll("h3, h4, strong");
+    for (var j = 0; j < tumBasliklar.length; j++) {
+      var bMetin = (tumBasliklar[j].textContent || "").trim();
+      if (GUNLER.indexOf(bMetin) !== -1) {
+        var kart = tumBasliklar[j].parentElement;
+        if (!kart) continue;
+        // Eğer başlık bir alt satır içindeyse bir üst kartı al
+        if (kart.children.length <= 2 && kart.parentElement && kart.parentElement.children.length > 2) {
+          kart = kart.parentElement;
+        }
+        var baslikSatiri = kart.firstElementChild;
+        if (!baslikSatiri) continue;
+        baslikSatiri.classList.add("gun-akordiyon-baslik");
+
+        if (bMetin !== bugunAdi) {
+          kart.classList.add("gun-kapali");
+        }
+
+        baslikSatiri.onclick = (function (hedefKart) {
+          return function () {
+            hedefKart.classList.toggle("gun-kapali");
+          };
+        })(kart);
+      }
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { setTimeout(mobilDuzenle, 300); });
+  } else {
+    setTimeout(mobilDuzenle, 300);
+  }
+})();
+// === 51. TUTARLILIK ENDEKSİ & VÜCUT ERKEN UYARI RADARI (GELİŞMİŞ) ===
+(function () {
+  var VERI_ANAHTAR = "tutarlilikVerisi";
+  var MODUL_ID = "vucut_radari";
+  var KISA_GUNLER = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
+
+  function veriGetir() {
+    try {
+      var k = JSON.parse(localStorage.getItem(VERI_ANAHTAR) || "null");
+      if (k && typeof k.seri === "number") {
+        if (!Array.isArray(k.aktifTarihler)) k.aktifTarihler = [];
+        return k;
+      }
+    } catch (e) {}
+    return { seri: 1, aktifTarihler: [new Date().toISOString().slice(0, 10)], sonAktifGun: "" };
+  }
+
+  function veriKaydet(v) {
+    localStorage.setItem(VERI_ANAHTAR, JSON.stringify(v));
+  }
+
+  function analizEt() {
+    var puan = 85;
+    var suDeger = parseFloat(localStorage.getItem("gunlukSu") || "0") || 0;
+    var makrolar = {};
+    try { makrolar = JSON.parse(localStorage.getItem("gunlukMakrolar") || "{}"); } catch (e) {}
+    var protein = parseFloat(makrolar.protein || makrolar.p || "0") || 0;
+
+    if (suDeger < 1) puan -= 10;
+    else if (suDeger >= 2) puan += 4;
+    if (protein < 50) puan -= 6;
+
+    var nabizlar = [];
+    try { nabizlar = JSON.parse(localStorage.getItem("nabizKayitlari") || "[]"); } catch (e) {}
+    var nabizMetin = "Ölçüm Yok";
+    var nabizAlt = "Kamera ile ölç";
+
+    if (nabizlar.length >= 1) {
+      var son = nabizlar[nabizlar.length - 1].bpm || nabizlar[nabizlar.length - 1];
+      if (typeof son === "number") {
+        nabizMetin = son + " BPM";
+        if (nabizlar.length >= 2) {
+          var top = 0, say = 0;
+          for (var i = Math.max(0, nabizlar.length - 7); i < nabizlar.length - 1; i++) {
+            var val = nabizlar[i].bpm || nabizlar[i];
+            if (typeof val === "number") { top += val; say++; }
+          }
+          var ort = say > 0 ? Math.round(top / say) : son;
+          var fark = son - ort;
+          nabizAlt = "7G Ort: " + ort + " (" + (fark >= 0 ? "+" : "") + fark + ")";
+          if (fark >= 8) puan -= 22;
+          else if (fark >= 5) puan -= 10;
+        } else {
+          nabizAlt = "İlk referans kaydı";
+        }
+      }
+    }
+
+    var kasKayit = {};
+    try { kasKayit = JSON.parse(localStorage.getItem("kasOnarimKayitlari") || "{}"); } catch (e) {}
+    var yorgunKasSayisi = 0;
+    var simdi = Date.now();
+    for (var k in kasKayit) {
+      if (kasKayit.hasOwnProperty(k) && kasKayit[k] && kasKayit[k].zaman) {
+        var gecenSaat = (simdi - kasKayit[k].zaman) / 3600000;
+        if (gecenSaat < 24) yorgunKasSayisi++;
+      }
+    }
+    if (yorgunKasSayisi >= 3) puan -= 12;
+
+    if (puan > 100) puan = 100;
+    if (puan < 20) puan = 20;
+
+    var renk = puan >= 75 ? "#10b981" : (puan >= 50 ? "#f59e0b" : "#ef4444");
+    var tavsiye = puan >= 75
+      ? "Zirve hazırbulunuşluk: Ana hareketlerde ağırlık veya tempo artışı için uygun."
+      : (puan >= 50
+        ? "Dengeli yük: Mevcut programını koru, set aralarını en az 90 sn tut."
+        : "Toparlanma uyarısı: Ağır yükü ertele, esneme ve hidrasyona odaklan.");
+
+    return {
+      puan: puan,
+      renk: renk,
+      tavsiye: tavsiye,
+      nabizMetin: nabizMetin,
+      nabizAlt: nabizAlt,
+      hidrasyonMetin: suDeger.toFixed(2) + " L",
+      hidrasyonAlt: "Protein: " + Math.round(protein) + " g",
+      kasMetin: yorgunKasSayisi + " Aktif Yük",
+      kasAlt: yorgunKasSayisi > 0 ? "Son 24s antrenmanlı" : "Kaslar dinlenmiş"
+    };
+  }
+
+  function modulAcikMi() {
+    try {
+      var m = JSON.parse(localStorage.getItem("kullaniciModulleri") || "[]");
+      return m.indexOf(MODUL_ID) !== -1;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function radarKilitKontrol() {
+    var kart = document.getElementById("vucut-radar-karti");
+    if (!kart) return;
+    var eski = kart.querySelector(".modul-kilit-perde");
+    if (eski) eski.remove();
+
+    if (modulAcikMi()) {
+      kart.classList.remove("modul-kilitli-kapsayici");
+    } else {
+      kart.classList.add("modul-kilitli-kapsayici");
+      var perde = document.createElement("div");
+      perde.className = "modul-kilit-perde";
+      perde.innerHTML =
+        "<h4>🔒 Vücut Erken Uyarı Radarı & Tutarlılık</h4>" +
+        "<p>Nabız sapması, hidrasyon/kas yükü analizi ve 7 günlük tutarlılık şeridi.</p>" +
+        "<button type='button' class='modul-ac-btn' id='radar-paket-ac-btn'>Vücut & Sensör Paketi (59 TL/ay)</button>";
+      kart.appendChild(perde);
+      document.getElementById("radar-paket-ac-btn").onclick = function () {
+        var mBtn = document.getElementById("magaza-ac-btn");
+        if (mBtn) mBtn.click();
+      };
+    }
+  }
+
+  function haftaSeridiCiz(v) {
+    var alan = document.getElementById("radar-hafta-serit");
+    if (!alan) return;
+    var bugun = new Date();
+    var gunIndeks = (bugun.getDay() + 6) % 7; // Pzt=0 ... Paz=6
+    var pzt = new Date(bugun);
+    pzt.setDate(bugun.getDate() - gunIndeks);
+
+    var bugunStr = bugun.toISOString().slice(0, 10);
+    var html = "";
+    for (var i = 0; i < 7; i++) {
+      var d = new Date(pzt);
+      d.setDate(pzt.getDate() + i);
+      var dStr = d.toISOString().slice(0, 10);
+      var tamam = v.aktifTarihler.indexOf(dStr) !== -1;
+      var bugunMu = dStr === bugunStr;
+      var sinif = "radar-gun-kutu" + (tamam ? " tamam" : "") + (bugunMu ? " bugun" : "");
+      html += "<div class='" + sinif + "'><div>" + KISA_GUNLER[i] + "</div><div style='margin-top:2px;'>" + (tamam ? "✓" : "•") + "</div></div>";
+    }
+    alan.innerHTML = html;
+  }
+
+  function radarCiz() {
+    var kart = document.getElementById("vucut-radar-karti");
+    if (!kart) return;
+    var v = veriGetir();
+    var a = analizEt();
+
+    document.getElementById("radar-skor-yazi").textContent = a.puan + " / 100";
+    document.getElementById("radar-skor-yazi").style.color = a.renk;
+    document.getElementById("radar-durum-yazi").textContent = a.tavsiye;
+    document.getElementById("radar-seri-yazi").textContent = v.seri + " Gün Seri";
+    document.getElementById("radar-bar-dolgu").style.width = a.puan + "%";
+    document.getElementById("radar-bar-dolgu").style.background = a.renk;
+
+    document.getElementById("sig-nabiz").textContent = a.nabizMetin;
+    document.getElementById("sig-nabiz-alt").textContent = a.nabizAlt;
+    document.getElementById("sig-hidra").textContent = a.hidrasyonMetin;
+    document.getElementById("sig-hidra-alt").textContent = a.hidrasyonAlt;
+    document.getElementById("sig-kas").textContent = a.kasMetin;
+    document.getElementById("sig-kas-alt").textContent = a.kasAlt;
+
+    haftaSeridiCiz(v);
+    radarKilitKontrol();
+  }
+
+  function radarKur() {
+    if (document.getElementById("vucut-radar-karti")) return;
+    var hedef = document.querySelector(".durum-cubugu") || document.body;
+
+    var kart = document.createElement("div");
+    kart.id = "vucut-radar-karti";
+    kart.className = "ikiz-kart";
+    kart.innerHTML =
+      "<div class='ikiz-ust'>" +
+        "<div>" +
+          "<div style='font-size:11px;color:#94a3b8;text-transform:uppercase;letter-spacing:0.6px;'>Biyometrik Hazırbulunuşluk & Erken Uyarı</div>" +
+          "<div style='font-size:24px;font-weight:700;margin-top:2px;' id='radar-skor-yazi'>85 / 100</div>" +
+        "</div>" +
+        "<div style='text-align:right;'>" +
+          "<div style='font-size:11px;color:#94a3b8;text-transform:uppercase;'>Aktif Seri</div>" +
+          "<div style='font-size:18px;font-weight:700;color:#38bdf8;' id='radar-seri-yazi'>1 Gün Seri</div>" +
+        "</div>" +
+      "</div>" +
+      "<div class='ikiz-xp-cubuk'><div class='ikiz-xp-dolgu' id='radar-bar-dolgu' style='width:85%;'></div></div>" +
+      "<div style='font-size:13px;color:#cbd5e1;margin-bottom:10px;' id='radar-durum-yazi'>Hesaplanıyor...</div>" +
+      "<div class='radar-sinyal-izgara'>" +
+        "<div class='radar-sinyal-kutu'><div class='radar-sinyal-etiket'>Nabız Sapması</div><div class='radar-sinyal-deger' id='sig-nabiz'>-</div><div class='radar-sinyal-alt' id='sig-nabiz-alt'>-</div></div>" +
+        "<div class='radar-sinyal-kutu'><div class='radar-sinyal-etiket'>Hidrasyon & Besin</div><div class='radar-sinyal-deger' id='sig-hidra'>-</div><div class='radar-sinyal-alt' id='sig-hidra-alt'>-</div></div>" +
+        "<div class='radar-sinyal-kutu'><div class='radar-sinyal-etiket'>Kas Yükü (24s)</div><div class='radar-sinyal-deger' id='sig-kas'>-</div><div class='radar-sinyal-alt' id='sig-kas-alt'>-</div></div>" +
+      "</div>" +
+      "<div class='radar-hafta-serit' id='radar-hafta-serit'></div>" +
+      "<div class='ikiz-aksiyonlar'>" +
+        "<button type='button' class='kalkan-btn' id='minimal-gun-btn'>Düşük Enerji: Minimal Gün (5 dk)</button>" +
+        "<button type='button' class='modul-ac-btn' id='radar-gun-onayla'>Bugünü Tamamla</button>" +
+      "</div>" +
+      "<div class='mikro-gorev-kutu' id='minimal-gun-kutu' style='border-color:#38bdf8;background:rgba(56,189,248,0.08);'>" +
+        "<strong style='font-size:13px;color:#38bdf8;'>Minimal Gün Planı (Seriyi Korumak İçin):</strong>" +
+        "<div style='margin:8px 0;font-size:13px;display:flex;flex-direction:column;gap:6px;'>" +
+          "<label><input type='checkbox' id='min-1'> 3 dakika mobilite / esneme</label>" +
+          "<label><input type='checkbox' id='min-2'> 500 ml su takviyesi</label>" +
+        "</div>" +
+        "<button type='button' class='modul-ac-btn' id='min-tamamla-btn'>Minimal Planı Kaydet</button>" +
+      "</div>";
+
+    if (hedef.parentNode && hedef !== document.body) {
+      hedef.parentNode.insertBefore(kart, hedef.nextSibling);
+    } else {
+      document.body.appendChild(kart);
+    }
+
+    function bugunuIsle() {
+      var v = veriGetir();
+      var bugun = new Date().toISOString().slice(0, 10);
+      if (v.aktifTarihler.indexOf(bugun) === -1) {
+        v.aktifTarihler.push(bugun);
+      }
+      if (v.sonAktifGun !== bugun) {
+        v.seri += 1;
+        v.sonAktifGun = bugun;
+      }
+      veriKaydet(v);
+      radarCiz();
+    }
+
+    document.getElementById("minimal-gun-btn").onclick = function () {
+      document.getElementById("minimal-gun-kutu").classList.toggle("acik");
+    };
+
+    document.getElementById("min-tamamla-btn").onclick = function () {
+      if (!document.getElementById("min-1").checked || !document.getElementById("min-2").checked) {
+        alert("İki maddeyi de tamamlayıp işaretle.");
+        return;
+      }
+      bugunuIsle();
+      document.getElementById("minimal-gun-kutu").classList.remove("acik");
+    };
+
+    document.getElementById("radar-gun-onayla").onclick = function () {
+      var v = veriGetir();
+      var bugun = new Date().toISOString().slice(0, 10);
+      if (v.sonAktifGun === bugun) {
+        alert("Bugünkü tutarlılık kaydın zaten işlendi.");
+        return;
+      }
+      bugunuIsle();
+    };
+
+        document.addEventListener("click", function () {
+      setTimeout(radarCiz, 250);
+    });
+    setInterval(radarCiz, 3000);
+
+
+    radarCiz();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { setTimeout(radarKur, 200); });
+  } else {
+    setTimeout(radarKur, 200);
+  }
+})();
+// === 52. ARKADAŞ SERİSİ TAKİBİ ===
+(function () {
+  var MODUL_ID = "arkadas_serisi";
+
+  function aktifKul() {
+    try { return JSON.parse(localStorage.getItem("aktifKullanici") || "null"); } catch (e) { return null; }
+  }
+
+  function modulAcikMi() {
+    try {
+      var m = JSON.parse(localStorage.getItem("kullaniciModulleri") || "[]");
+      return m.indexOf(MODUL_ID) !== -1;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function serimiSunucuyaYolla() {
+    var k = aktifKul();
+    if (!k || !k.id) return;
+    var t = {};
+    try { t = JSON.parse(localStorage.getItem("tutarlilikVerisi") || "{}"); } catch (e) {}
+    fetch("/api/seri-guncelle", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kullaniciId: k.id,
+        seri: typeof t.seri === "number" ? t.seri : 1,
+        sonAktifGun: t.sonAktifGun || ""
+      })
+    }).catch(function () {});
+  }
+
+  function arkadaslariYukle() {
+    var listeAlan = document.getElementById("arkadas-liste-alan");
+    if (!listeAlan) return;
+    var k = aktifKul();
+    if (!k || !k.id) {
+      listeAlan.innerHTML = "<div style='font-size:13px;color:#94a3b8;margin-top:8px;'>Arkadaşlarını görmek ve eklemek için hesabına giriş yapmalısın.</div>";
+      return;
+    }
+
+    serimiSunucuyaYolla();
+    fetch("/api/arkadaslar/" + k.id)
+      .then(function (r) { return r.json(); })
+      .then(function (v) {
+        var arr = (v && v.arkadaslar) ? v.arkadaslar : [];
+        if (arr.length === 0) {
+          listeAlan.innerHTML = "<div style='font-size:13px;color:#94a3b8;margin-top:8px;'>Henüz ekli arkadaş yok. E-posta ile ekleyebilirsin.</div>";
+          return;
+        }
+        var bugun = new Date().toISOString().slice(0, 10);
+        var html = "";
+        for (var i = 0; i < arr.length; i++) {
+          var a = arr[i];
+          var bugunAktif = a.sonAktifGun === bugun;
+          html +=
+            "<div class='arkadas-satir'>" +
+              "<div>" +
+                "<strong style='font-size:14px;color:#f8fafc;'>" + a.ad + "</strong>" +
+                "<div style='font-size:11px;color:" + (bugunAktif ? "#34d399" : "#94a3b8") + ";'>" +
+                  (bugunAktif ? "✓ Bugün aktif" : "Bugün henüz kayıt yok") +
+                "</div>" +
+              "</div>" +
+              "<div style='font-weight:700;color:#38bdf8;font-size:14px;'>" + a.seri + " Gün Seri</div>" +
+            "</div>";
+        }
+        listeAlan.innerHTML = html;
+      })
+      .catch(function () {});
+  }
+
+  function kilitKontrol() {
+    var kart = document.getElementById("arkadas-serisi-karti");
+    if (!kart) return;
+    var eski = kart.querySelector(".modul-kilit-perde");
+    if (eski) eski.remove();
+
+    if (modulAcikMi()) {
+      kart.classList.remove("modul-kilitli-kapsayici");
+    } else {
+      kart.classList.add("modul-kilitli-kapsayici");
+      var perde = document.createElement("div");
+      perde.className = "modul-kilit-perde";
+      perde.innerHTML =
+        "<h4>🔒 Arkadaş Serisi Takibi</h4>" +
+        "<p>Arkadaşlarını ekle, günlük serilerini ve aktiflik durumlarını takip et.</p>" +
+        "<button type='button' class='modul-ac-btn' id='arkadas-paket-ac-btn'>Tam Paket / Arkadaş Serileri</button>";
+      kart.appendChild(perde);
+      document.getElementById("arkadas-paket-ac-btn").onclick = function () {
+        var mBtn = document.getElementById("magaza-ac-btn");
+        if (mBtn) mBtn.click();
+      };
+    }
+  }
+
+  function kur() {
+    if (document.getElementById("arkadas-serisi-karti")) return;
+    var referans = document.getElementById("vucut-radar-karti") || document.querySelector(".durum-cubugu") || document.body;
+
+    var kart = document.createElement("div");
+    kart.id = "arkadas-serisi-karti";
+    kart.className = "ikiz-kart";
+    kart.innerHTML =
+      "<div style='display:flex;justify-content:space-between;align-items:center;'>" +
+        "<div>" +
+          "<div style='font-size:11px;color:#94a3b8;text-transform:uppercase;letter-spacing:0.6px;'>Sosyal Sorumluluk</div>" +
+          "<div style='font-size:17px;font-weight:700;margin-top:2px;'>Arkadaş Serileri</div>" +
+        "</div>" +
+        "<button type='button' class='demo-mini-btn' id='arkadas-yenile-btn'>Yenile</button>" +
+      "</div>" +
+      "<div class='arkadas-ekle-form'>" +
+        "<input type='email' id='arkadas-eposta-input' class='profil-koyu-alan' placeholder='Arkadaşının kayıtlı e-postası'>" +
+        "<button type='button' class='modul-ac-btn' id='arkadas-ekle-btn' style='white-space:nowrap;'>Ekle</button>" +
+      "</div>" +
+      "<div id='arkadas-durum-yazi' style='font-size:12px;margin-top:6px;color:#94a3b8;'></div>" +
+      "<div id='arkadas-liste-alan'></div>";
+
+    if (referans.parentNode && referans !== document.body) {
+      referans.parentNode.insertBefore(kart, referans.nextSibling);
+    } else {
+      document.body.appendChild(kart);
+    }
+
+    document.getElementById("arkadas-yenile-btn").onclick = arkadaslariYukle;
+    document.getElementById("arkadas-ekle-btn").onclick = function () {
+      var k = aktifKul();
+      var durum = document.getElementById("arkadas-durum-yazi");
+      if (!k || !k.id) {
+        durum.style.color = "#f87171";
+        durum.textContent = "Önce hesabına giriş yapmalısın.";
+        return;
+      }
+      var eposta = document.getElementById("arkadas-eposta-input").value.trim();
+      fetch("/api/arkadas-ekle", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kullaniciId: k.id, arkadasEposta: eposta })
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (v) {
+          if (!v.basarili) {
+            durum.style.color = "#f87171";
+            durum.textContent = v.hata || "Eklenemedi.";
+            return;
+          }
+          durum.style.color = "#34d399";
+          durum.textContent = "✓ " + v.ad + " arkadaş listene eklendi.";
+          document.getElementById("arkadas-eposta-input").value = "";
+          arkadaslariYukle();
+        })
+        .catch(function () {
+          durum.style.color = "#f87171";
+          durum.textContent = "Sunucuya bağlanılamadı.";
+        });
+    };
+
+    kilitKontrol();
+    window.addEventListener("modullerGuncellendi", kilitKontrol);
+    window.addEventListener("storage", kilitKontrol);
+    arkadaslariYukle();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { setTimeout(kur, 260); });
+  } else {
+    setTimeout(kur, 260);
+  }
+})();
+
+
+// === 53. YORGUNLUK & CNS TOPARLANMA SENSÖRÜ ===
+(function () {
+  var MODUL_ID = "yorgunluk_sensoru";
+  var KAYIT_ANAHTAR = "yorgunlukSensorKayitlari";
+
+  function modulAcikMi() {
+    try {
+      var m = JSON.parse(localStorage.getItem("kullaniciModulleri") || "[]");
+      return m.indexOf(MODUL_ID) !== -1;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function kilitKontrol() {
+    var kart = document.getElementById("yorgunluk-sensor-karti");
+    if (!kart) return;
+    var eski = kart.querySelector(".modul-kilit-perde");
+    if (eski) eski.remove();
+    if (modulAcikMi()) {
+      kart.classList.remove("modul-kilitli-kapsayici");
+    } else {
+      kart.classList.add("modul-kilitli-kapsayici");
+      var perde = document.createElement("div");
+      perde.className = "modul-kilit-perde";
+      perde.innerHTML =
+        "<h4>🔒 Yorgunluk & CNS Sensörü</h4>" +
+        "<p>Uyku, kas ağrısı, nabız ve sinir sistemi yükünü hesaplayıp bugünkü antrenman dozunu belirler.</p>" +
+        "<button type='button' class='modul-ac-btn' id='yorgunluk-paket-ac-btn'>Sporcu Bilimi Paketi (69 TL/ay)</button>";
+      kart.appendChild(perde);
+      document.getElementById("yorgunluk-paket-ac-btn").onclick = function () {
+        var mBtn = document.getElementById("magaza-ac-btn");
+        if (mBtn) mBtn.click();
+      };
+    }
+  }
+
+  function hesaplaVeCiz() {
+    var uyku = parseFloat((document.getElementById("yorg-uyku") || {}).value || "7") || 7;
+    var agri = parseInt((document.getElementById("yorg-agri") || {}).value || "2", 10) || 2;
+    var zihin = parseInt((document.getElementById("yorg-zihin") || {}).value || "2", 10) || 2;
+
+    var yorgunluk = 15;
+    if (uyku < 6) yorgunluk += 30;
+    else if (uyku < 7) yorgunluk += 15;
+    else if (uyku >= 8) yorgunluk -= 8;
+
+    yorgunluk += (agri - 1) * 9;
+    yorgunluk += (zihin - 1) * 8;
+
+    var kasKayit = {};
+    try { kasKayit = JSON.parse(localStorage.getItem("kasOnarimKayitlari") || "{}"); } catch (e) {}
+    var aktifKas = 0, simdi = Date.now();
+    for (var k in kasKayit) {
+      if (kasKayit.hasOwnProperty(k) && kasKayit[k] && kasKayit[k].zaman) {
+        if ((simdi - kasKayit[k].zaman) / 3600000 < 24) aktifKas++;
+      }
+    }
+    yorgunluk += aktifKas * 6;
+
+    if (yorgunluk < 5) yorgunluk = 5;
+    if (yorgunluk > 98) yorgunluk = 98;
+
+    var cnsSkor = 100 - yorgunluk;
+    var renk = yorgunluk >= 65 ? "#ef4444" : (yorgunluk >= 40 ? "#f59e0b" : "#10b981");
+    var karar = yorgunluk >= 65
+      ? "Yüksek Yorgunluk (%" + yorgunluk + "): Bugün ağır setleri iptal et, 20 dk mobilite ve erken uyku yap."
+      : (yorgunluk >= 40
+        ? "Orta Yük (%" + yorgunluk + "): Antrenman hacmini %75'te tut, tükenişe (RIR 0) gitme."
+        : "Düşük Yorgunluk (%" + yorgunluk + "): CNS taze, %100 performans ve ağırlık artışı için uygun.");
+
+    var skorEl = document.getElementById("yorg-skor-yazi");
+    var barEl = document.getElementById("yorg-bar-dolgu");
+    var kararEl = document.getElementById("yorg-karar-yazi");
+    if (skorEl) { skorEl.textContent = "CNS Hazırlık: " + cnsSkor + " / 100"; skorEl.style.color = renk; }
+    if (barEl) { barEl.style.width = cnsSkor + "%"; barEl.style.background = renk; }
+    if (kararEl) kararEl.textContent = karar;
+  }
+
+  function kur() {
+    if (document.getElementById("yorgunluk-sensor-karti")) return;
+    var ref = document.getElementById("vucut-radar-karti") || document.getElementById("spor") || document.querySelector("main");
+    if (!ref || !ref.parentNode) return;
+
+    var kart = document.createElement("section");
+    kart.id = "yorgunluk-sensor-karti";
+    kart.className = "kart radar-kart";
+    kart.innerHTML =
+      "<div class='radar-ust'>" +
+        "<div>" +
+          "<div style='font-size:12px;color:#94a3b8;text-transform:uppercase;letter-spacing:0.5px;'>MERKEZİ SİNİR SİSTEMİ & YORGUNLUK SENSÖRÜ</div>" +
+          "<div class='radar-skor-buyuk' id='yorg-skor-yazi'>CNS Hazırlık: 80 / 100</div>" +
+        "</div>" +
+      "</div>" +
+      "<div class='radar-bar-arka'><div class='radar-bar-dolgu' id='yorg-bar-dolgu' style='width:80%;background:#10b981;'></div></div>" +
+      "<div class='yorgunluk-grid'>" +
+        "<div class='yorgunluk-alan'><label>Uyku Süresi (saat)</label><input type='number' id='yorg-uyku' min='2' max='14' step='0.5' value='7.5'></div>" +
+        "<div class='yorgunluk-alan'><label>Kas Ağrısı (1 Hafif - 5 Ağır)</label><select id='yorg-agri'><option value='1'>1 - Yok</option><option value='2' selected>2 - Hafif</option><option value='3'>3 - Orta</option><option value='4'>4 - Belirgin</option><option value='5'>5 - Çok Ağır</option></select></div>" +
+        "<div class='yorgunluk-alan'><label>Zihinsel Yorgunluk (1-5)</label><select id='yorg-zihin'><option value='1'>1 - Çok Dinç</option><option value='2' selected>2 - Normal</option><option value='3'>3 - Orta</option><option value='4'>4 - Yorgun</option><option value='5'>5 - Tükenmiş</option></select></div>" +
+      "</div>" +
+      "<div id='yorg-karar-yazi' style='font-size:13px;color:#cbd5e1;margin-top:6px;'></div>";
+
+    ref.parentNode.insertBefore(kart, ref.nextSibling);
+
+    try {
+      var son = JSON.parse(localStorage.getItem(KAYIT_ANAHTAR) || "null");
+      if (son) {
+        if (son.uyku) document.getElementById("yorg-uyku").value = son.uyku;
+        if (son.agri) document.getElementById("yorg-agri").value = son.agri;
+        if (son.zihin) document.getElementById("yorg-zihin").value = son.zihin;
+      }
+    } catch (e) {}
+
+    ["yorg-uyku", "yorg-agri", "yorg-zihin"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.addEventListener("change", function () {
+        localStorage.setItem(KAYIT_ANAHTAR, JSON.stringify({
+          uyku: document.getElementById("yorg-uyku").value,
+          agri: document.getElementById("yorg-agri").value,
+          zihin: document.getElementById("yorg-zihin").value
+        }));
+        hesaplaVeCiz();
+      });
+    });
+
+    kilitKontrol();
+    hesaplaVeCiz();
+    window.addEventListener("storage", kilitKontrol);
+    window.addEventListener("modullerGuncellendi", kilitKontrol);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { setTimeout(kur, 240); });
+  } else {
+    setTimeout(kur, 240);
+  }
+})();
+
+
+// === 54. ÜST ARAÇ ŞERİDİ DÜZENİ ===
+(function () {
+  function seritiKur() {
+    var durum = document.querySelector(".durum-cubugu");
+    if (!durum || !durum.parentNode) return;
+    var serit = document.getElementById("paket-ust-serit");
+    if (!serit) {
+      serit = document.createElement("div");
+      serit.id = "paket-ust-serit";
+      serit.className = "paket-ust-serit";
+      durum.parentNode.insertBefore(serit, durum);
+    }
+    var aracIdler = ["magaza-ac-btn", "hedef-sihirbaz-btn", "gorunum-degis-btn", "ai-kota-rozet", "hesap-ac-btn"];
+    for (var i = 0; i < aracIdler.length; i++) {
+      var el = document.getElementById(aracIdler[i]);
+      if (el && el.parentNode !== serit) serit.appendChild(el);
+    }
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () {
+      seritiKur();
+      setTimeout(seritiKur, 150);
+      setTimeout(seritiKur, 450);
+    });
+  } else {
+    seritiKur();
+    setTimeout(seritiKur, 150);
+    setTimeout(seritiKur, 450);
+  }
+  setTimeout(seritiKur, 900);
 })();

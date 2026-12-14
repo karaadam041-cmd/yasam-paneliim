@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Kişisel Yaşam Panelim</title>
   <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <meta name="theme-color" content="#10b981" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -184,7 +189,7 @@
 
    <form id="gelisim-formu" class="tarif-form">
    <input type="file" id="gelisim-foto" accept="image/*" required />
-   <input type="text" id="gelisim-kilo" placeholder="kilo 82.5 kg"
+   <input type="text" id="gelisim-kilo" placeholder="kilo 82.5 kg" />
    <input type="text" id="gelisim-not" placeholder="Not 1.hafta başlangıc" required/>
    <button type="submit" class="ekle-btn">+ Gelişim fotoğrafı ekle</button>
    </form>
@@ -356,9 +361,6 @@
       <option value="box">Set Arası & Odak (4-4-4-4)</option>
       <option value="478">Antrenman Sonrası Nabız Düşürme (4-7-8)</option>
     </select>
-      <option value="box">Box Breathing (4-4-4-4 Odak)</option>
-      <option value="478">4-7-8 (Nabız Düşürme / Uyku)</option>
-    </select>
     <button id="nefes-baslat-btn" class="bolge-btn aktif" type="button">Seansı Başlat</button>
     <button id="nefes-durdur-btn" class="bolge-btn" type="button" style="display:none;">Durdur</button>
   </div>
@@ -464,8 +466,6 @@
     </div>
 
     <div class="modal-dinlenme-kutu">
-      
-   <div class="modal-dinlenme-kutu">
       <div id="modal-dinlenme-gosterge" style="font-size: 2rem; font-weight: bold; color: #10b981;">Hazır</div>
       <p id="modal-dinlenme-neden" style="font-size: 0.8rem; color: #94a3b8; margin: 4px 0 10px;">Önerilen süre hesaplanıyor...</p>
       <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
@@ -478,30 +478,6 @@
     <div style="display: flex; justify-content: space-between; gap: 10px; margin-top: 18px;">
       <button type="button" id="modal-onceki-btn" class="bolge-btn" style="flex: 1;">← Önceki</button>
       <button type="button" id="modal-sonraki-btn" class="bolge-btn aktif" style="flex: 2;">Sonraki Hareket →</button>
-  <div class="tempo-ust">
-    <select id="tempo-hedef-sec" class="nefes-secim">
-      <option value="hacim">Hacim / Hipertrofi (3 sn Kaldır - 1 sn Bekle - 3 sn İndir)</option>
-      <option value="mikro_yirtik">Mikro Yırtık / Negatif (3 sn Kaldır - 0 sn - 4 sn Negatif İndir)</option>
-      <option value="kuvvet">Maksimum Kuvvet (1 sn Patlayıcı - 0 sn - 2 sn İndir)</option>
-      <option value="dayaniklilik">Kas Dayanıklılığı (1 sn Kaldır - 0 sn - 2 sn İndir)</option>
-    </select>
-    <input id="tempo-agirlik-input" type="number" min="0" placeholder="Kilo (kg)" class="aktivite-input" style="width:95px;">
-    <button id="tempo-ai-btn" class="bolge-btn" type="button">AI ile Ayarla</button>
-    <button id="tempo-baslat-btn" class="bolge-btn aktif" type="button">Tempo Başlat</button>
-    <button id="tempo-durdur-btn" class="bolge-btn" type="button" style="display:none;">Seti Bitir</button>
-  </div>
-  <div class="tempo-gosterge">
-    <span id="tempo-faz-yazi">Hazır</span>
-    <span id="tempo-tut-yazi">TUT: 0 / 56 sn | Tekrar: 0</span>
-  </div>
-  <div id="tempo-ai-not" style="font-size:0.82rem; color:#94a3b8; margin-top:6px;"></div>
-</div>
-  
-    <span id="tempo-faz-yazi">Hazır</span>
-    <span id="tempo-tut-yazi">TUT: 0 / 45 sn | Tekrar: 0</span>
-  </div>
-</div>
-
     </div>
 
     <div class="tempo-koc-kutu" id="tempo-koc-kutu">
